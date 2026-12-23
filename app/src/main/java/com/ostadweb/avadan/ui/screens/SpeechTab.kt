@@ -24,10 +24,19 @@ import com.ostadweb.avadan.player.PlayerState
 import com.ostadweb.avadan.ui.AvadanUiState
 import com.ostadweb.avadan.ui.components.AccessibleAudioPlayerCard
 import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
+import com.ostadweb.avadan.ui.components.AvadanSecondaryButton
+import com.ostadweb.avadan.ui.components.AvadanSegmentedToggle
 import com.ostadweb.avadan.ui.components.DirectPlaybackBanner
 import com.ostadweb.avadan.ui.components.FullWidthAccessibleSelector
 import com.ostadweb.avadan.ui.components.SectionHeading
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
+
+private data class SampleRateChoice(val hz: Int, val labelFa: String)
+
+private val sampleRateChoices = listOf(
+    SampleRateChoice(24000, "۲۴٬۰۰۰ Hz — پیش‌فرض (کیفیت کامل)"),
+    SampleRateChoice(16000, "۱۶٬۰۰۰ Hz — سبک‌تر و سریع‌تر")
+)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -88,44 +97,188 @@ fun SpeechTab(
             )
         }
 
-        // STEP 1: Text & Diacritics & Instant Actions right at the top
+        // CARD 1: Text & Tools (matching reference video layout)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionHeading("۱. متن خوانش")
-                    OutlinedButton(
-                        onClick = onOpenDraftHistory,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.History, contentDescription = null)
+                        Icon(
+                            imageVector = Icons.Default.EditNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        SectionHeading("متن")
+                    }
+                    AvadanSecondaryButton(
+                        onClick = onOpenDraftHistory,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("تاریخچه (${state.draftHistory.size})")
                     }
                 }
 
+                // 2-Column Clean Dark Toolbar Grid (matches reference video)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AvadanSecondaryButton(
+                        onClick = onToggleTextDirection,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.textIsLtr) "راست‌به‌چپ" else "چپ‌به‌راست", maxLines = 1)
+                    }
+                    AvadanSecondaryButton(
+                        onClick = onClearText,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("پاک کردن", maxLines = 1)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AvadanSecondaryButton(
+                        onClick = onInjectEmotionsAi,
+                        enabled = !state.isBusy,
+                        highlighted = true,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = extra.accentBorder,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("درج احساسات با AI", maxLines = 1)
+                    }
+                    AvadanSecondaryButton(
+                        onClick = {
+                            val list = AppCatalogs.emotionIntensities
+                            val next = list[(list.indexOf(state.emotionIntensity) + 1) % list.size]
+                            onSetEmotionIntensity(next)
+                        },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("شدت: ${state.emotionIntensity}", maxLines = 1)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AvadanSecondaryButton(
+                        onClick = { showEmotionPicker = true },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Mood, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("احساسات", maxLines = 1)
+                    }
+                    AvadanSecondaryButton(
+                        onClick = onToggleSplitLongText,
+                        highlighted = state.splitLongText,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.ContentCut, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.splitLongText) "تقسیم: روشن" else "تقسیم: خاموش", maxLines = 1)
+                    }
+                }
+
+                // Diacritics compact row (اعراب)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "اعراب:",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AvadanSecondaryButton(
+                        onClick = { onAppendSnippet("َ") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "درج فتحه" },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("َ  فتحه") }
+                    AvadanSecondaryButton(
+                        onClick = { onAppendSnippet("ِ") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "درج کسره" },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("ِ  کسره") }
+                    AvadanSecondaryButton(
+                        onClick = { onAppendSnippet("ُ") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "درج ضمه" },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                    ) { Text("ُ  ضمه") }
+                }
+
+                // Dark inset text field (capped at 7 lines so outer scrolling stays smooth)
                 val textDir = if (state.textIsLtr) LayoutDirection.Ltr else LayoutDirection.Rtl
                 CompositionLocalProvider(LocalLayoutDirection provides textDir) {
                     OutlinedTextField(
                         value = state.text,
                         onValueChange = onUpdateText,
-                        label = { Text("متن خود را اینجا بنویسید یا از اپ دیگری به اشتراک بگذارید") },
+                        placeholder = {
+                            Text(
+                                "متنی که می‌خواهی به صوت تبدیل شود را بنویس یا از برنامه دیگری به اشتراک بگذار...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        },
                         minLines = 4,
-                        maxLines = 10,
+                        maxLines = 7,
                         textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            focusedBorderColor = extra.accentBorder,
+                            unfocusedBorderColor = extra.cardBorder,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                // Primary Two-Mode Actions: Instant Direct Read (No File) + Generate & Save File
+                // Primary Two-Mode Actions
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AvadanPrimaryButton(
                         onClick = {
@@ -139,7 +292,7 @@ fun SpeechTab(
                         enabled = !state.isBusy,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 58.dp)
+                            .defaultMinSize(minHeight = 56.dp)
                     ) {
                         if (state.isDirectReading || playerState.isDirectPlaying) {
                             Icon(Icons.Default.Stop, contentDescription = null)
@@ -152,14 +305,13 @@ fun SpeechTab(
                         }
                     }
 
-                    OutlinedButton(
+                    AvadanSecondaryButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onGenerateAndSave()
                         },
                         enabled = !state.isBusy && !state.isDirectReading,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, extra.buttonBorder),
+                        highlighted = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 54.dp)
@@ -178,100 +330,6 @@ fun SpeechTab(
                         }
                     }
                 }
-
-                // Diacritics & Editing Toolbar (Clean vector icons, >= 48dp)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onAppendSnippet("َ") },
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = "درج فتحه" }
-                    ) { Text("َ فتحه") }
-
-                    OutlinedButton(
-                        onClick = { onAppendSnippet("ِ") },
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = "درج کسره" }
-                    ) { Text("ِ کسره") }
-
-                    OutlinedButton(
-                        onClick = { onAppendSnippet("ُ") },
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = "درج ضمه" }
-                    ) { Text("ُ ضمه") }
-
-                    OutlinedButton(
-                        onClick = { showEmotionPicker = true },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.Mood, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("درج احساس")
-                    }
-
-                    OutlinedButton(
-                        onClick = onInjectEmotionsAi,
-                        enabled = !state.isBusy,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("احساسات با AI")
-                    }
-
-                    OutlinedButton(
-                        onClick = onToggleTextDirection,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (state.textIsLtr) "راست‌به‌چپ" else "چپ‌به‌راست")
-                    }
-
-                    OutlinedButton(
-                        onClick = onToggleSplitLongText,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.ContentCut, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (state.splitLongText) "تقسیم متن: روشن" else "تقسیم متن: خاموش")
-                    }
-
-                    OutlinedButton(
-                        onClick = onClearText,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.ClearAll, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("پاک کردن")
-                    }
-                }
-
-                if (!state.a11y.focusMode) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "شدت احساسات AI:",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.align(Alignment.CenterVertically)
-                        )
-                        AppCatalogs.emotionIntensities.forEach { level ->
-                            FilterChip(
-                                selected = state.emotionIntensity == level,
-                                onClick = { onSetEmotionIntensity(level) },
-                                label = { Text(level) },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -287,7 +345,60 @@ fun SpeechTab(
             onShare = onShareAudio
         )
 
-        // STEP 2: Voice, Language, Model & Output Settings
+        // CARD 2: Tone & Reading Style (compact toggle card matching reference video)
+        if (!state.a11y.focusMode) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MovieFilter,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            SectionHeading("لحن و سبک خوانش")
+                        }
+                        AvadanSecondaryButton(
+                            onClick = onToggleToneExpanded,
+                            highlighted = state.toneExpanded,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(if (state.toneExpanded) "فعال" else "فعال‌سازی")
+                        }
+                    }
+                    if (state.toneExpanded) {
+                        OutlinedTextField(
+                            value = state.toneStyle,
+                            onValueChange = onSetToneStyle,
+                            label = { Text("توصیف لحن (مثلاً: آرام، شمرده و خبری)") },
+                            minLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                focusedBorderColor = extra.accentBorder,
+                                unfocusedBorderColor = extra.cardBorder
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+
+        // CARD 3: Voice & Output Settings (matching reference video structure)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
@@ -295,45 +406,16 @@ fun SpeechTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionHeading("۲. تنظیمات صدا و خروجی")
-
-                // Saved profiles quick bar (all touch targets >= 48dp)
-                if (state.savedProfiles.isNotEmpty() || !state.a11y.focusMode) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showSaveProfileDialog = true },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) {
-                            Icon(Icons.Default.BookmarkAdd, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("ذخیره پروفایل فعلی")
-                        }
-
-                        state.savedProfiles.forEach { prof ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onApplyProfile(prof) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text(prof.name) }
-                                IconButton(
-                                    onClick = { onDeleteProfile(prof.id) },
-                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "حذف پروفایل ${prof.name}",
-                                        tint = extra.danger
-                                    )
-                                }
-                            }
-                        }
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    SectionHeading("تنظیمات صدا و خروجی")
                 }
 
                 // Language selector
@@ -348,34 +430,20 @@ fun SpeechTab(
                     onSelect = { onSetLanguage(it.code) }
                 )
 
-                // Gender toggle
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    listOf(VoiceGender.FEMALE, VoiceGender.MALE).forEach { g ->
-                        val selected = state.selectedGender == g
-                        if (selected) {
-                            AvadanPrimaryButton(
-                                onClick = { onSetGender(g) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("گوینده ${g.labelFa}")
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = { onSetGender(g) },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 52.dp)
-                            ) {
-                                Text("گوینده ${g.labelFa}")
-                            }
-                        }
-                    }
+                // Gender segmented toggle (exact match to video: زن | مرد)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "جنسیت صدا",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AvadanSegmentedToggle(
+                        firstLabel = VoiceGender.FEMALE.labelFa,
+                        secondLabel = VoiceGender.MALE.labelFa,
+                        firstSelected = state.selectedGender == VoiceGender.FEMALE,
+                        onSelectFirst = { onSetGender(VoiceGender.FEMALE) },
+                        onSelectSecond = { onSetGender(VoiceGender.MALE) }
+                    )
                 }
 
                 // Prebuilt voices filtered by gender + Preview sample button
@@ -385,20 +453,19 @@ fun SpeechTab(
                 val selectedVoiceLabel = genderVoices
                     .firstOrNull { it.id == state.selectedVoiceId }?.displayFa ?: state.selectedVoiceId
                 FullWidthAccessibleSelector(
-                    label = "صدای گوینده آماده",
+                    label = "صدای گوینده (آماده)",
                     selectedText = selectedVoiceLabel,
                     items = genderVoices,
                     itemLabel = { it.displayFa },
                     onSelect = { onSetVoiceId(it.id) }
                 )
 
-                OutlinedButton(
+                AvadanSecondaryButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (state.isPreviewingVoice) onStopDirectRead() else onPreviewVoice()
                     },
                     enabled = !state.isBusy && !state.isDirectReading,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 50.dp)
@@ -414,130 +481,156 @@ fun SpeechTab(
                     }
                 }
 
-                // Custom designed voices selector
-                if (state.customVoices.isNotEmpty()) {
-                    val customChoices = listOf<String?>(null) + state.customVoices.map { it.id }
-                    val selectedCustomName = state.customVoices
-                        .firstOrNull { it.id == state.selectedCustomVoiceId }?.name
-                        ?: "— استفاده نشود (صدای آماده بالا) —"
-                    FullWidthAccessibleSelector(
-                        label = "صداهای من (طراحی‌شده)",
-                        selectedText = selectedCustomName,
-                        items = customChoices,
-                        itemLabel = { id ->
-                            if (id == null) "— استفاده نشود (صدای آماده بالا) —"
-                            else state.customVoices.firstOrNull { it.id == id }?.name.orEmpty()
-                        },
-                        onSelect = { onSetCustomVoiceId(it) }
-                    )
-                }
-
-                // Model selector + Refresh
-                val selectedModelObj = state.availableModels.firstOrNull { it.id == state.selectedModelId }
+                // Custom designed voices selector (always visible like reference video)
+                val customChoices = listOf<String?>(null) + state.customVoices.map { it.id }
+                val selectedCustomName = state.customVoices
+                    .firstOrNull { it.id == state.selectedCustomVoiceId }?.name
+                    ?: "— استفاده نشود (صدای آماده بالا) —"
                 FullWidthAccessibleSelector(
-                    label = "مدل Gemini TTS",
-                    selectedText = selectedModelObj?.let { "${it.displayName} (${it.id})" } ?: state.selectedModelId,
-                    items = state.availableModels,
-                    itemLabel = { it.displayName },
-                    itemSubtitle = { "${it.id} • ${it.note}" },
-                    onSelect = { onSetModelId(it.id) }
+                    label = "صداهای من (طراحی‌شده)",
+                    selectedText = selectedCustomName,
+                    items = customChoices,
+                    itemLabel = { id ->
+                        if (id == null) "— استفاده نشود (صدای آماده بالا) —"
+                        else state.customVoices.firstOrNull { it.id == id }?.name.orEmpty()
+                    },
+                    onSelect = { onSetCustomVoiceId(it) }
                 )
 
-                OutlinedButton(
-                    onClick = onRefreshModels,
-                    enabled = !state.isBusy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("به‌روزرسانی فهرست مدل‌ها از گوگل")
+                // Model selector + compact Refresh button side by side (matching video!)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "مدل TTS (کیفیت خروجی)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val selectedModelObj = state.availableModels.firstOrNull { it.id == state.selectedModelId }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FullWidthAccessibleSelector(
+                            label = "",
+                            selectedText = selectedModelObj?.let { "${it.displayName} — ${it.note.ifBlank { it.id }}" }
+                                ?: state.selectedModelId,
+                            items = state.availableModels,
+                            itemLabel = { it.displayName },
+                            itemSubtitle = { "${it.id} • ${it.note}" },
+                            onSelect = { onSetModelId(it.id) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        AvadanSecondaryButton(
+                            onClick = onRefreshModels,
+                            enabled = !state.isBusy,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 52.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("به‌روزرسانی", maxLines = 1)
+                        }
+                    }
                 }
 
                 // Export format selector (M4A vs WAV)
                 FullWidthAccessibleSelector(
-                    label = "فرمت ذخیره فایل در کتابخانه",
+                    label = "فرمت فایل",
                     selectedText = state.exportFormat.titleFa,
                     items = AudioExportFormat.entries,
                     itemLabel = { it.titleFa },
                     onSelect = onSetExportFormat
                 )
 
-                // Sample rate & advanced collapsibles
+                // Sample rate selector (matches video dropdown)
                 if (!state.a11y.focusMode) {
+                    val selectedRateLabel = sampleRateChoices
+                        .firstOrNull { it.hz == state.sampleRateHz }?.labelFa
+                        ?: "${state.sampleRateHz} Hz"
+                    FullWidthAccessibleSelector(
+                        label = "نرخ نمونه خروجی",
+                        selectedText = selectedRateLabel,
+                        items = sampleRateChoices,
+                        itemLabel = { it.labelFa },
+                        onSelect = { onSetSampleRate(it.hz) }
+                    )
+
+                    // Dual speaker expandable section
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf(24000 to "۲۴٬۰۰۰ Hz (استاندارد)", 16000 to "۱۶٬۰۰۰ Hz (سبک‌تر)").forEach { (rate, title) ->
-                            FilterChip(
-                                selected = state.sampleRateHz == rate,
-                                onClick = { onSetSampleRate(rate) },
-                                label = { Text(title) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                            )
+                        Text(
+                            text = "دیالوگ دو گوینده",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        AvadanSecondaryButton(
+                            onClick = onToggleDualSpeaker,
+                            highlighted = state.dualSpeakerExpanded,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(if (state.dualSpeakerExpanded) "فعال" else "فعال‌سازی")
                         }
                     }
-
-                    OutlinedButton(
-                        onClick = onToggleToneExpanded,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 50.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (state.toneExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.toneExpanded) "لحن و سبک خوانش (فعال)" else "فعال‌سازی لحن و سبک خوانش")
-                    }
-                    if (state.toneExpanded) {
-                        OutlinedTextField(
-                            value = state.toneStyle,
-                            onValueChange = onSetToneStyle,
-                            label = { Text("توصیف لحن (مثلاً: آرام، شمرده و خبری)") },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onToggleDualSpeaker,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 50.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (state.dualSpeakerExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.dualSpeakerExpanded) "دیالوگ دو گوینده (فعال)" else "فعال‌سازی دیالوگ دو گوینده")
-                    }
                     if (state.dualSpeakerExpanded) {
-                        Text(
-                            text = "در متن، خطوط هر گوینده را با «Speaker A:» و «Speaker B:» شروع کنید.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val speakerALabel = AppCatalogs.allVoices
+                            .firstOrNull { it.id == state.speakerAVoice }?.displayFa ?: state.speakerAVoice
+                        val speakerBLabel = AppCatalogs.allVoices
+                            .firstOrNull { it.id == state.speakerBVoice }?.displayFa ?: state.speakerBVoice
                         FullWidthAccessibleSelector(
-                            label = "صدای گوینده A",
-                            selectedText = AppCatalogs.allVoices.firstOrNull { it.id == state.speakerAVoice }?.displayFa ?: state.speakerAVoice,
+                            label = "صدای گوینده الف (A)",
+                            selectedText = speakerALabel,
                             items = AppCatalogs.allVoices,
                             itemLabel = { it.displayFa },
                             onSelect = { onSetSpeakerAVoice(it.id) }
                         )
                         FullWidthAccessibleSelector(
-                            label = "صدای گوینده B",
-                            selectedText = AppCatalogs.allVoices.firstOrNull { it.id == state.speakerBVoice }?.displayFa ?: state.speakerBVoice,
+                            label = "صدای گوینده ب (B)",
+                            selectedText = speakerBLabel,
                             items = AppCatalogs.allVoices,
                             itemLabel = { it.displayFa },
                             onSelect = { onSetSpeakerBVoice(it.id) }
                         )
+                    }
+
+                    // Saved profiles bar
+                    HorizontalDivider(color = extra.cardBorder)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AvadanSecondaryButton(
+                            onClick = { showSaveProfileDialog = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("ذخیره پروفایل فعلی")
+                        }
+
+                        state.savedProfiles.forEach { prof ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AvadanSecondaryButton(
+                                    onClick = { onApplyProfile(prof) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) { Text(prof.name) }
+                                IconButton(
+                                    onClick = { onDeleteProfile(prof.id) },
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "حذف پروفایل ${prof.name}",
+                                        tint = extra.danger
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -552,24 +645,25 @@ fun SpeechTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SectionHeading("انتخاب برچسب احساسات")
-                AppCatalogs.emotionTags.forEach { (tag, desc) ->
-                    OutlinedButton(
-                        onClick = {
-                            onAppendSnippet(tag)
-                            showEmotionPicker = false
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 52.dp)
-                    ) {
-                        Text("$tag — $desc")
+                SectionHeading("درج برچسب احساسی در متن")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppCatalogs.emotionSnippets.forEach { (label, snippet) ->
+                        AvadanSecondaryButton(
+                            onClick = {
+                                onAppendSnippet(snippet)
+                                showEmotionPicker = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        ) { Text(label) }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -577,12 +671,13 @@ fun SpeechTab(
     if (showSaveProfileDialog) {
         AlertDialog(
             onDismissRequest = { showSaveProfileDialog = false },
-            title = { Text("ذخیره پروفایل صدا و تنظیمات") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("ذخیره پروفایل صدا") },
             text = {
                 OutlinedTextField(
                     value = profileNameInput,
                     onValueChange = { profileNameInput = it },
-                    label = { Text("نام پروفایل (مثلاً کتاب صوتی)") },
+                    label = { Text("نام پروفایل (مثلاً: پادکست فارسی)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -597,10 +692,9 @@ fun SpeechTab(
                 ) { Text("ذخیره") }
             },
             dismissButton = {
-                OutlinedButton(
-                    onClick = { showSaveProfileDialog = false },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) { Text("انصراف") }
+                AvadanSecondaryButton(onClick = { showSaveProfileDialog = false }) {
+                    Text("انصراف")
+                }
             }
         )
     }

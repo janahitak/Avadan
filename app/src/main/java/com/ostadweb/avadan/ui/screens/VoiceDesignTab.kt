@@ -5,9 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import com.ostadweb.avadan.data.VoiceGender
 import com.ostadweb.avadan.data.VoicePreset
 import com.ostadweb.avadan.ui.AvadanUiState
 import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
+import com.ostadweb.avadan.ui.components.AvadanSecondaryButton
 import com.ostadweb.avadan.ui.components.FullWidthAccessibleSelector
 import com.ostadweb.avadan.ui.components.SectionHeading
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
@@ -42,7 +44,7 @@ fun VoiceDesignTab(
 ) {
     val extra = LocalAvadanColors.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
@@ -50,42 +52,65 @@ fun VoiceDesignTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionHeading("طراحی صدای سفارشی")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RecordVoiceOver,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    SectionHeading("صدای من — طراحی صدا")
+                }
+
                 Text(
-                    text = "با انتخاب یکی از پیش‌فرض‌ها یا نوشتن توصیف شخصیت صوتی، صدای اختصاصی خود را بسازید و در همین بخش گفتار استفاده کنید.",
+                    text = "یک صدای کاملاً جدید با توضیح متنی بسازید؛ سن، جنسیت، جنس صدا، لهجه و سبک را در یک یا دو جمله روشن توصیف کنید و در بخش تولید گفتار استفاده کنید.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Text("پیش‌فرض‌های آماده:", style = MaterialTheme.typography.labelLarge)
+                // Preset chips matching reference video 2
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AppCatalogs.voiceDesignPresets.forEach { preset ->
-                        OutlinedButton(
+                        AvadanSecondaryButton(
                             onClick = { onApplyPreset(preset) },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) { Text(preset.titleFa) }
                     }
                 }
 
-                OutlinedTextField(
-                    value = state.designName,
-                    onValueChange = onSetDesignName,
-                    label = { Text("نام صدا (مثلاً: راوی گرم)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = state.designDescription,
-                    onValueChange = onSetDesignDescription,
-                    label = { Text("توصیف صدا (سن، لهجه، لحن و سبک)") },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Voice description first (matching video 2 order)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "توصیف صدا",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = state.designDescription,
+                        onValueChange = onSetDesignDescription,
+                        placeholder = {
+                            Text(
+                                "مثلاً: یک راوی گرم و آرام با صدای پخته و شمرده برای کتاب صوتی فارسی...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            focusedBorderColor = extra.accentBorder,
+                            unfocusedBorderColor = extra.cardBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 FullWidthAccessibleSelector(
                     label = "جنسیت صدا",
@@ -114,6 +139,33 @@ fun VoiceDesignTab(
                     itemLabel = { it.displayFa },
                     onSelect = { onSetDesignBaseVoice(it.id) }
                 )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "نام صدا",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = state.designName,
+                        onValueChange = onSetDesignName,
+                        placeholder = {
+                            Text(
+                                "مثلاً: راوی گرم",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            focusedBorderColor = extra.accentBorder,
+                            unfocusedBorderColor = extra.cardBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -151,14 +203,14 @@ fun VoiceDesignTab(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 56.dp)
                 ) {
-                    Icon(Icons.Default.AddCircleOutline, contentDescription = null)
+                    Icon(Icons.Default.AutoFixHigh, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("ساخت و ذخیره صدا")
+                    Text("ساخت صدا")
                 }
             }
         }
 
-        // Saved custom voices list
+        // Saved custom voices list (matching video 2 bottom card)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
@@ -201,7 +253,7 @@ fun VoiceDesignTab(
                                         Spacer(Modifier.width(4.dp))
                                         Text("استفاده در گفتار")
                                     }
-                                    OutlinedButton(
+                                    AvadanSecondaryButton(
                                         onClick = { onDeleteCustomVoice(cv.id) },
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {

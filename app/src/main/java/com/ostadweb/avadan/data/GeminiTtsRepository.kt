@@ -362,8 +362,22 @@ class GeminiTtsRepository(
                         val retryAfter = response.header("Retry-After")?.toLongOrNull()
                         KeyCallOutcome.RateLimited(retryAfter, extractGoogleError(bodyStr, "محدودیت نرخ درخواست (429)"))
                     }
-                    response.code == 401 || response.code == 403 -> {
-                        KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر یا بدون مجوز (${response.code})"))
+                    response.code == 401 -> {
+                        KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر است (401)"))
+                    }
+                    response.code == 403 -> {
+                        val lower = bodyStr.lowercase()
+                        val isExplicitBadKey = lower.contains("api_key_invalid") ||
+                            lower.contains("api key not valid") ||
+                            lower.contains("api key expired") ||
+                            lower.contains("api_key_service_blocked")
+                        if (isExplicitBadKey) {
+                            KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر یا غیرفعال است (403)"))
+                        } else {
+                            KeyCallOutcome.FatalError(
+                                "دسترسی از این IP توسط گوگل محدود شده است (خطای 403). لطفاً VPN را بررسی کنید؛ کلیدهای شما سالم باقی ماندند."
+                            )
+                        }
                     }
                     else -> {
                         KeyCallOutcome.FatalError(extractGoogleError(bodyStr, "خطای سرور (${response.code})"))

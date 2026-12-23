@@ -46,6 +46,7 @@ import com.ostadweb.avadan.player.PlayerState
 import com.ostadweb.avadan.ui.AvadanUiState
 import com.ostadweb.avadan.ui.AvadanViewModel
 import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
+import com.ostadweb.avadan.ui.components.AvadanSegmentedToggle
 import com.ostadweb.avadan.ui.screens.ApiKeysSheet
 import com.ostadweb.avadan.ui.screens.AudioLibraryTab
 import com.ostadweb.avadan.ui.screens.ChatPreviewTab
@@ -527,77 +528,63 @@ private fun AvadanRootScreen(
                 }
             }
 
-            var voiceDesignExpanded by remember { mutableStateOf(false) }
+            var speechSubTab by remember { mutableStateOf(0) } // 0 = تولید گفتار, 1 = طراحی صدا
 
             // Active tab body
             when (state.selectedTab) {
                 0 -> {
-                    SpeechTab(
-                        state = state,
-                        playerState = playerState,
-                        onUpdateText = onUpdateText,
-                        onAppendSnippet = onAppendSnippet,
-                        onInjectEmotionsAi = onInjectEmotionsAi,
-                        onToggleTextDirection = onToggleTextDirection,
-                        onToggleSplitLongText = onToggleSplitLongText,
-                        onClearText = onClearText,
-                        onOpenDraftHistory = onOpenDraftHistory,
-                        onSetEmotionIntensity = onSetEmotionIntensity,
-                        onSaveProfile = onSaveProfile,
-                        onApplyProfile = onApplyProfile,
-                        onDeleteProfile = onDeleteProfile,
-                        onSetLanguage = onSetLanguage,
-                        onSetGender = onSetGender,
-                        onSetVoiceId = onSetVoiceId,
-                        onSetCustomVoiceId = onSetCustomVoiceId,
-                        onPreviewVoice = onPreviewVoice,
-                        onSetModelId = onSetModelId,
-                        onRefreshModels = onRefreshModels,
-                        onSetExportFormat = onSetExportFormat,
-                        onSetSampleRate = onSetSampleRate,
-                        onToggleToneExpanded = onToggleToneExpanded,
-                        onSetToneStyle = onSetToneStyle,
-                        onToggleDualSpeaker = onToggleDualSpeaker,
-                        onSetSpeakerAVoice = onSetSpeakerAVoice,
-                        onSetSpeakerBVoice = onSetSpeakerBVoice,
-                        onReadAloudDirect = onReadAloudDirect,
-                        onStopDirectRead = onStopDirectRead,
-                        onGenerateAndSave = onGenerateAndSave,
-                        onTogglePlay = onTogglePlay,
-                        onSeekBack5s = onSeekBack5s,
-                        onSeekForward5s = onSeekForward5s,
-                        onSeekTo = onSeekTo,
-                        onCycleSpeed = onCycleSpeed,
-                        onSaveDownloads = onSaveActiveDownloads,
-                        onShareAudio = { onShareFile(playerState.loadedFile) }
+                    // Top 2-part segmented toggle inside Speech tab matching reference videos
+                    AvadanSegmentedToggle(
+                        firstLabel = "تولید گفتار",
+                        secondLabel = "طراحی صدا",
+                        firstSelected = speechSubTab == 0,
+                        onSelectFirst = { speechSubTab = 0 },
+                        onSelectSecond = { speechSubTab = 1 },
+                        firstIcon = Icons.Default.Mic,
+                        secondIcon = Icons.Default.AutoFixHigh
                     )
 
-                    Spacer(Modifier.height(4.dp))
-
-                    // Voice Design merged directly inside the Speech tab as a clean expandable section
-                    OutlinedButton(
-                        onClick = { voiceDesignExpanded = !voiceDesignExpanded },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, extra.buttonBorder),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 54.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (voiceDesignExpanded) Icons.Default.ExpandLess else Icons.Default.RecordVoiceOver,
-                            contentDescription = null
+                    if (speechSubTab == 0) {
+                        SpeechTab(
+                            state = state,
+                            playerState = playerState,
+                            onUpdateText = onUpdateText,
+                            onAppendSnippet = onAppendSnippet,
+                            onInjectEmotionsAi = onInjectEmotionsAi,
+                            onToggleTextDirection = onToggleTextDirection,
+                            onToggleSplitLongText = onToggleSplitLongText,
+                            onClearText = onClearText,
+                            onOpenDraftHistory = onOpenDraftHistory,
+                            onSetEmotionIntensity = onSetEmotionIntensity,
+                            onSaveProfile = onSaveProfile,
+                            onApplyProfile = onApplyProfile,
+                            onDeleteProfile = onDeleteProfile,
+                            onSetLanguage = onSetLanguage,
+                            onSetGender = onSetGender,
+                            onSetVoiceId = onSetVoiceId,
+                            onSetCustomVoiceId = onSetCustomVoiceId,
+                            onPreviewVoice = onPreviewVoice,
+                            onSetModelId = onSetModelId,
+                            onRefreshModels = onRefreshModels,
+                            onSetExportFormat = onSetExportFormat,
+                            onSetSampleRate = onSetSampleRate,
+                            onToggleToneExpanded = onToggleToneExpanded,
+                            onSetToneStyle = onSetToneStyle,
+                            onToggleDualSpeaker = onToggleDualSpeaker,
+                            onSetSpeakerAVoice = onSetSpeakerAVoice,
+                            onSetSpeakerBVoice = onSetSpeakerBVoice,
+                            onReadAloudDirect = onReadAloudDirect,
+                            onStopDirectRead = onStopDirectRead,
+                            onGenerateAndSave = onGenerateAndSave,
+                            onTogglePlay = onTogglePlay,
+                            onSeekBack5s = onSeekBack5s,
+                            onSeekForward5s = onSeekForward5s,
+                            onSeekTo = onSeekTo,
+                            onCycleSpeed = onCycleSpeed,
+                            onSaveDownloads = onSaveActiveDownloads,
+                            onShareAudio = { onShareFile(playerState.loadedFile) }
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (voiceDesignExpanded) {
-                                "بستن بخش طراحی صدای اختصاصی (${state.customVoices.size})"
-                            } else {
-                                "۳. طراحی صدای اختصاصی و صداهای من (${state.customVoices.size})"
-                            }
-                        )
-                    }
-
-                    if (voiceDesignExpanded) {
+                    } else {
                         VoiceDesignTab(
                             state = state,
                             onApplyPreset = onApplyPreset,
@@ -610,7 +597,7 @@ private fun AvadanRootScreen(
                             onCreateCustomVoice = onCreateCustomVoice,
                             onUseCustomVoice = { id ->
                                 onUseCustomVoice(id)
-                                voiceDesignExpanded = false
+                                speechSubTab = 0
                             },
                             onDeleteCustomVoice = onDeleteCustomVoice
                         )
