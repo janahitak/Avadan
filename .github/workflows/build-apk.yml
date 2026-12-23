@@ -96,6 +96,25 @@ jobs:
           echo "variant=$VARIANT" >> "$GITHUB_OUTPUT"
           ls -lh dist/*.apk
 
+      - name: Verify Signed Release APKs (signature + ABI)
+        if: steps.prepare.outputs.variant == 'release'
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          for apk in dist/avadan-v0.2-arm64-v8a.apk dist/avadan-v0.2-armeabi-v7a.apk; do
+            echo "Verifying signature: $apk"
+            "$APKSIGNER" verify --verbose --print-certs "$apk"
+          done
+
+          ARM64_ABIS="$(unzip -Z1 dist/avadan-v0.2-arm64-v8a.apk | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
+          ARM32_ABIS="$(unzip -Z1 dist/avadan-v0.2-armeabi-v7a.apk | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
+          echo "arm64 APK ABIs: $ARM64_ABIS"
+          echo "armeabi-v7a APK ABIs: $ARM32_ABIS"
+          test "$ARM64_ABIS" = "arm64-v8a"
+          test "$ARM32_ABIS" = "armeabi-v7a"
+          echo "Signature and ABI checks passed."
+
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
