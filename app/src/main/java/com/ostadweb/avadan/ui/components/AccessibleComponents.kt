@@ -51,8 +51,10 @@ fun AvadanPrimaryButton(
         shape = RoundedCornerShape(14.dp),
         border = if (extra.isAccessibilityTheme) BorderStroke(1.5.dp, extra.buttonBorder) else null,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = extra.primaryButtonContainer,
+            contentColor = extra.primaryButtonContent,
+            disabledContainerColor = extra.primaryButtonContainer.copy(alpha = 0.45f),
+            disabledContentColor = extra.primaryButtonContent.copy(alpha = 0.7f)
         ),
         modifier = modifier.defaultMinSize(minHeight = 52.dp),
         content = content

@@ -29,7 +29,7 @@ import java.util.UUID
 
 data class AvadanUiState(
     val a11y: A11ySettings = A11ySettings(),
-    val selectedTab: Int = 0, // 0 = Speech, 1 = Voice Design, 2 = Audio Library
+    val selectedTab: Int = 0, // 0 = Speech (+ Voice Design), 1 = Chat Preview, 2 = Audio Library
     val showApiKeysSheet: Boolean = false,
     val showQuickA11ySheet: Boolean = false,
     val showDraftHistorySheet: Boolean = false,
@@ -118,6 +118,9 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
         val lastAccount = GoogleSignIn.getLastSignedInAccount(application)
         activeGoogleAccount = lastAccount?.account
         player.setSpeed(_ui.value.a11y.playbackSpeed)
+        if (_ui.value.apiKeys.any { it.enabled }) {
+            refreshModelsFromServer(silent = true)
+        }
     }
 
     private fun loadValidAudioLibrary(app: Application): List<AudioLibraryItem> {
@@ -196,7 +199,8 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
         val res = keyPool.addKey(label, key)
         refreshKeySnapshot()
         res.onSuccess {
-            _ui.update { s -> s.copy(statusMessage = "کلید «${it.label}» ذخیره شد.", errorMessage = null) }
+            _ui.update { s -> s.copy(statusMessage = "کلید «${it.label}» ذخیره شد. فهرست مدل‌ها در حال همگام‌سازی است...", errorMessage = null) }
+            refreshModelsFromServer(silent = true)
         }.onFailure { err ->
             _ui.update { s -> s.copy(errorMessage = err.message) }
         }
@@ -210,6 +214,9 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
                 statusMessage = "$added کلید جدید اضافه شد" + if (skipped > 0) " ($skipped مورد تکراری یا نامعتبر رد شد)." else ".",
                 errorMessage = null
             )
+        }
+        if (added > 0) {
+            refreshModelsFromServer(silent = true)
         }
     }
 
@@ -393,24 +400,30 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun refreshModelsFromServer() {
+    fun refreshModelsFromServer(silent: Boolean = false) {
         viewModelScope.launch {
-            _ui.update { it.copy(isBusy = true, statusMessage = "در حال دریافت فهرست مدل‌های TTS از گوگل...", errorMessage = null) }
+            if (!silent) {
+                _ui.update { it.copy(isBusy = true, statusMessage = "در حال دریافت فهرست مدل‌های TTS از گوگل...", errorMessage = null) }
+            }
             val result = repository.fetchAvailableTtsModels { msg ->
-                _ui.update { it.copy(statusMessage = msg) }
+                if (!silent) {
+                    _ui.update { it.copy(statusMessage = msg) }
+                }
             }
             refreshKeySnapshot()
             result.onSuccess { models ->
                 val merged = (models + AppCatalogs.defaultModels).distinctBy { it.id }
                 _ui.update {
                     it.copy(
-                        isBusy = false,
+                        isBusy = if (silent) it.isBusy else false,
                         availableModels = merged,
-                        statusMessage = "${merged.size} مدل TTS در دسترس است."
+                        statusMessage = if (silent) it.statusMessage else "${merged.size} مدل TTS در دسترس است."
                     )
                 }
             }.onFailure { err ->
-                _ui.update { it.copy(isBusy = false, errorMessage = err.message) }
+                if (!silent) {
+                    _ui.update { it.copy(isBusy = false, errorMessage = err.message) }
+                }
             }
         }
     }

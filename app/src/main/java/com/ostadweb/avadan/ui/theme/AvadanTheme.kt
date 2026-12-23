@@ -23,6 +23,8 @@ import com.ostadweb.avadan.data.A11ySettings
 import com.ostadweb.avadan.data.AppThemeMode
 
 data class AvadanExtraColors(
+    val primaryButtonContainer: Color,
+    val primaryButtonContent: Color,
     val focusRing: Color,
     val cardBorder: Color,
     val buttonBorder: Color,
@@ -35,8 +37,10 @@ data class AvadanExtraColors(
 
 val LocalAvadanColors = staticCompositionLocalOf {
     AvadanExtraColors(
+        primaryButtonContainer = Color(0xFF0A4D68),
+        primaryButtonContent = Color(0xFFFFFFFF),
         focusRing = Color(0xFFFFD84D),
-        cardBorder = Color(0xFF3E4C5E),
+        cardBorder = Color(0xFF4B5C70),
         buttonBorder = Color(0xFF7DD3FC),
         success = Color(0xFF69F0AE),
         warning = Color(0xFFFFD84D),
@@ -74,19 +78,22 @@ private val StandardLightScheme = lightColorScheme(
     surfaceContainer = Color(0xFFF1F5F9),
     surfaceContainerHigh = Color(0xFFE8EEF5),
     surfaceContainerHighest = Color(0xFFE2E8F0),
-    outline = Color(0xFFCBD5E1),
+    outline = Color(0xFF64748B),
     error = Color(0xFFB91C1C),
     onError = Color(0xFFFFFFFF)
 )
 
 // 2. Modern Standard Dark Theme (balanced & comfortable for general users)
+// NOTE: `primary` is kept bright (#7DD3FC) so OutlinedButton, TextButton, OutlinedTextField labels,
+// Slider, RadioButton, and Checkbox maintain >= 10:1 contrast on dark surfaces, while filled
+// primary buttons use `AvadanExtraColors.primaryButtonContainer` (#0F5C7E) + pure white text.
 private val StandardDarkScheme = darkColorScheme(
-    primary = Color(0xFF0F5C7E),
-    onPrimary = Color(0xFFFFFFFF),
+    primary = Color(0xFF7DD3FC),
+    onPrimary = Color(0xFF062533),
     primaryContainer = Color(0xFF163A4D),
     onPrimaryContainer = Color(0xFFE0F4FF),
-    secondary = Color(0xFF38BDF8),
-    onSecondary = Color(0xFF062533),
+    secondary = Color(0xFF93C5FD),
+    onSecondary = Color(0xFF0A2540),
     secondaryContainer = Color(0xFF1E293B),
     onSecondaryContainer = Color(0xFFE2E8F0),
     background = Color(0xFF0F141B),
@@ -100,19 +107,20 @@ private val StandardDarkScheme = darkColorScheme(
     surfaceContainer = Color(0xFF1A222E),
     surfaceContainerHigh = Color(0xFF222C3B),
     surfaceContainerHighest = Color(0xFF2A3648),
-    outline = Color(0xFF475569),
+    outline = Color(0xFF64748B),
     error = Color(0xFFFCA5A5),
     onError = Color(0xFF450A0A)
 )
 
-// 3. Accessibility Dark Low-Glare (WCAG 2.2 AAA: deep dark primary buttons + crisp white text >= 9:1, zero glare)
+// 3. Accessibility Dark Low-Glare (WCAG 2.2 AAA: bright primary text/icons on dark surfaces >= 10.8:1,
+//    deep dark low-glare filled primary buttons #0A4D68 + crisp white text >= 9.1:1)
 private val AccessibilityDarkScheme = darkColorScheme(
-    primary = Color(0xFF0A4D68),
-    onPrimary = Color(0xFFFFFFFF),
+    primary = Color(0xFF7DD3FC),
+    onPrimary = Color(0xFF05202E),
     primaryContainer = Color(0xFF0D3B50),
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Color(0xFF1B4D3E),
-    onSecondary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF6EE7B7),
+    onSecondary = Color(0xFF052E23),
     secondaryContainer = Color(0xFF232931),
     onSecondaryContainer = Color(0xFFF8FAFC),
     background = Color(0xFF121212),
@@ -127,18 +135,19 @@ private val AccessibilityDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF262D36),
     surfaceContainerHighest = Color(0xFF2F3742),
     outline = Color(0xFF7DD3FC),
-    error = Color(0xFF991B1B),
-    onError = Color(0xFFFFFFFF)
+    error = Color(0xFFFF8A80),
+    onError = Color(0xFF2B0000)
 )
 
-// 4. Accessibility AMOLED High-Contrast (Pure black + deep dark bordered buttons + pure white text >= 11:1)
+// 4. Accessibility AMOLED High-Contrast (Pure black + bright #BAE6FD outlined/text controls >= 15.6:1,
+//    deep dark bordered filled primary buttons #083D56 + pure white text >= 11.6:1)
 private val AccessibilityAmoledScheme = darkColorScheme(
-    primary = Color(0xFF083D56),
-    onPrimary = Color(0xFFFFFFFF),
+    primary = Color(0xFFBAE6FD),
+    onPrimary = Color(0xFF041C29),
     primaryContainer = Color(0xFF0B2C3D),
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Color(0xFF154534),
-    onSecondary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF86EFAC),
+    onSecondary = Color(0xFF052E16),
     secondaryContainer = Color(0xFF171A1F),
     onSecondaryContainer = Color(0xFFFFFFFF),
     background = Color(0xFF000000),
@@ -153,8 +162,8 @@ private val AccessibilityAmoledScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF191E26),
     surfaceContainerHighest = Color(0xFF222833),
     outline = Color(0xFFE2E8F0),
-    error = Color(0xFF991B1B),
-    onError = Color(0xFFFFFFFF)
+    error = Color(0xFFFF9E9E),
+    onError = Color(0xFF2B0000)
 )
 
 @Composable
@@ -178,6 +187,8 @@ fun AvadanTheme(
 
     val extraColors = when (effectiveMode) {
         AppThemeMode.LIGHT -> AvadanExtraColors(
+            primaryButtonContainer = Color(0xFF0E5A7A),
+            primaryButtonContent = Color(0xFFFFFFFF),
             focusRing = Color(0xFF0E5A7A),
             cardBorder = Color(0xFFD1D9E6),
             buttonBorder = Color(0xFF0E5A7A),
@@ -188,9 +199,11 @@ fun AvadanTheme(
             isAccessibilityTheme = false
         )
         AppThemeMode.DARK -> AvadanExtraColors(
-            focusRing = Color(0xFF38BDF8),
-            cardBorder = Color(0xFF2D3A4B),
-            buttonBorder = Color(0xFF38BDF8),
+            primaryButtonContainer = Color(0xFF0F5C7E),
+            primaryButtonContent = Color(0xFFFFFFFF),
+            focusRing = Color(0xFF7DD3FC),
+            cardBorder = Color(0xFF334155),
+            buttonBorder = Color(0xFF7DD3FC),
             success = Color(0xFF4ADE80),
             warning = Color(0xFFFBBF24),
             danger = Color(0xFFF87171),
@@ -198,6 +211,8 @@ fun AvadanTheme(
             isAccessibilityTheme = false
         )
         AppThemeMode.ACCESSIBILITY_DARK -> AvadanExtraColors(
+            primaryButtonContainer = Color(0xFF0A4D68),
+            primaryButtonContent = Color(0xFFFFFFFF),
             focusRing = Color(0xFFFFD84D),
             cardBorder = Color(0xFF4B5C70),
             buttonBorder = Color(0xFF7DD3FC),
@@ -208,6 +223,8 @@ fun AvadanTheme(
             isAccessibilityTheme = true
         )
         AppThemeMode.ACCESSIBILITY_AMOLED -> AvadanExtraColors(
+            primaryButtonContainer = Color(0xFF083D56),
+            primaryButtonContent = Color(0xFFFFFFFF),
             focusRing = Color(0xFFFFEE33),
             cardBorder = Color(0xFFCBD5E1),
             buttonBorder = Color(0xFFFFFFFF),
@@ -218,12 +235,14 @@ fun AvadanTheme(
             isAccessibilityTheme = true
         )
         AppThemeMode.SYSTEM -> AvadanExtraColors(
-            focusRing = Color(0xFF38BDF8),
-            cardBorder = Color(0xFF2D3A4B),
-            buttonBorder = Color(0xFF38BDF8),
-            success = Color(0xFF4ADE80),
-            warning = Color(0xFFFBBF24),
-            danger = Color(0xFFF87171),
+            primaryButtonContainer = if (systemDark) Color(0xFF0F5C7E) else Color(0xFF0E5A7A),
+            primaryButtonContent = Color(0xFFFFFFFF),
+            focusRing = if (systemDark) Color(0xFF7DD3FC) else Color(0xFF0E5A7A),
+            cardBorder = if (systemDark) Color(0xFF334155) else Color(0xFFD1D9E6),
+            buttonBorder = if (systemDark) Color(0xFF7DD3FC) else Color(0xFF0E5A7A),
+            success = if (systemDark) Color(0xFF4ADE80) else Color(0xFF15803D),
+            warning = if (systemDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+            danger = if (systemDark) Color(0xFFF87171) else Color(0xFFB91C1C),
             isDark = systemDark,
             isAccessibilityTheme = false
         )

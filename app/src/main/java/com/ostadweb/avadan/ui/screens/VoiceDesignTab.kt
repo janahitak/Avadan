@@ -52,7 +52,7 @@ fun VoiceDesignTab(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 SectionHeading("طراحی صدای سفارشی")
                 Text(
-                    text = "با انتخاب یکی از پیش‌فرض‌ها یا نوشتن توصیف شخصیت صوتی، صدای اختصاصی خود را بسازید و در تب تولید گفتار استفاده کنید.",
+                    text = "با انتخاب یکی از پیش‌فرض‌ها یا نوشتن توصیف شخصیت صوتی، صدای اختصاصی خود را بسازید و در همین بخش گفتار استفاده کنید.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -139,7 +139,7 @@ fun VoiceDesignTab(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "انتخاب خودکار این صدا در تب تولید گفتار پس از ساخت",
+                            text = "انتخاب خودکار این صدا در بخش گفتار پس از ساخت",
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }

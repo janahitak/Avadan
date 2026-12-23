@@ -20,6 +20,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,6 +48,7 @@ import com.ostadweb.avadan.ui.AvadanViewModel
 import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
 import com.ostadweb.avadan.ui.screens.ApiKeysSheet
 import com.ostadweb.avadan.ui.screens.AudioLibraryTab
+import com.ostadweb.avadan.ui.screens.ChatPreviewTab
 import com.ostadweb.avadan.ui.screens.DraftHistorySheet
 import com.ostadweb.avadan.ui.screens.QuickA11ySheet
 import com.ostadweb.avadan.ui.screens.SettingsDriveSyncSheet
@@ -152,7 +156,7 @@ class MainActivity : ComponentActivity() {
                     onSetCustomVoiceId = vm::setCustomVoiceId,
                     onPreviewVoice = vm::previewSelectedVoice,
                     onSetModelId = vm::setModelId,
-                    onRefreshModels = vm::refreshModelsFromServer,
+                    onRefreshModels = { vm.refreshModelsFromServer(silent = false) },
                     onSetExportFormat = vm::setExportFormat,
                     onSetSampleRate = vm::setSampleRate,
                     onToggleToneExpanded = vm::toggleToneExpanded,
@@ -400,13 +404,13 @@ private fun AvadanRootScreen(
                     selected = state.selectedTab == 0,
                     onClick = { onSelectTab(0) },
                     icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
-                    label = { Text("تولید گفتار") }
+                    label = { Text("گفتار") }
                 )
                 NavigationBarItem(
                     selected = state.selectedTab == 1,
                     onClick = { onSelectTab(1) },
-                    icon = { Icon(Icons.Default.RecordVoiceOver, contentDescription = null) },
-                    label = { Text("طراحی صدا") }
+                    icon = { Icon(Icons.Default.Forum, contentDescription = null) },
+                    label = { Text("چت") }
                 )
                 NavigationBarItem(
                     selected = state.selectedTab == 2,
@@ -523,59 +527,98 @@ private fun AvadanRootScreen(
                 }
             }
 
+            var voiceDesignExpanded by remember { mutableStateOf(false) }
+
             // Active tab body
             when (state.selectedTab) {
-                0 -> SpeechTab(
-                    state = state,
-                    playerState = playerState,
-                    onUpdateText = onUpdateText,
-                    onAppendSnippet = onAppendSnippet,
-                    onInjectEmotionsAi = onInjectEmotionsAi,
-                    onToggleTextDirection = onToggleTextDirection,
-                    onToggleSplitLongText = onToggleSplitLongText,
-                    onClearText = onClearText,
-                    onOpenDraftHistory = onOpenDraftHistory,
-                    onSetEmotionIntensity = onSetEmotionIntensity,
-                    onSaveProfile = onSaveProfile,
-                    onApplyProfile = onApplyProfile,
-                    onDeleteProfile = onDeleteProfile,
-                    onSetLanguage = onSetLanguage,
-                    onSetGender = onSetGender,
-                    onSetVoiceId = onSetVoiceId,
-                    onSetCustomVoiceId = onSetCustomVoiceId,
-                    onPreviewVoice = onPreviewVoice,
-                    onSetModelId = onSetModelId,
-                    onRefreshModels = onRefreshModels,
-                    onSetExportFormat = onSetExportFormat,
-                    onSetSampleRate = onSetSampleRate,
-                    onToggleToneExpanded = onToggleToneExpanded,
-                    onSetToneStyle = onSetToneStyle,
-                    onToggleDualSpeaker = onToggleDualSpeaker,
-                    onSetSpeakerAVoice = onSetSpeakerAVoice,
-                    onSetSpeakerBVoice = onSetSpeakerBVoice,
-                    onReadAloudDirect = onReadAloudDirect,
-                    onStopDirectRead = onStopDirectRead,
-                    onGenerateAndSave = onGenerateAndSave,
-                    onTogglePlay = onTogglePlay,
-                    onSeekBack5s = onSeekBack5s,
-                    onSeekForward5s = onSeekForward5s,
-                    onSeekTo = onSeekTo,
-                    onCycleSpeed = onCycleSpeed,
-                    onSaveDownloads = onSaveActiveDownloads,
-                    onShareAudio = { onShareFile(playerState.loadedFile) }
-                )
-                1 -> VoiceDesignTab(
-                    state = state,
-                    onApplyPreset = onApplyPreset,
-                    onSetDesignName = onSetDesignName,
-                    onSetDesignDescription = onSetDesignDescription,
-                    onSetDesignGender = onSetDesignGender,
-                    onSetDesignLanguage = onSetDesignLanguage,
-                    onSetDesignBaseVoice = onSetDesignBaseVoice,
-                    onToggleAutoSelect = onToggleAutoSelect,
-                    onCreateCustomVoice = onCreateCustomVoice,
-                    onUseCustomVoice = onUseCustomVoice,
-                    onDeleteCustomVoice = onDeleteCustomVoice
+                0 -> {
+                    SpeechTab(
+                        state = state,
+                        playerState = playerState,
+                        onUpdateText = onUpdateText,
+                        onAppendSnippet = onAppendSnippet,
+                        onInjectEmotionsAi = onInjectEmotionsAi,
+                        onToggleTextDirection = onToggleTextDirection,
+                        onToggleSplitLongText = onToggleSplitLongText,
+                        onClearText = onClearText,
+                        onOpenDraftHistory = onOpenDraftHistory,
+                        onSetEmotionIntensity = onSetEmotionIntensity,
+                        onSaveProfile = onSaveProfile,
+                        onApplyProfile = onApplyProfile,
+                        onDeleteProfile = onDeleteProfile,
+                        onSetLanguage = onSetLanguage,
+                        onSetGender = onSetGender,
+                        onSetVoiceId = onSetVoiceId,
+                        onSetCustomVoiceId = onSetCustomVoiceId,
+                        onPreviewVoice = onPreviewVoice,
+                        onSetModelId = onSetModelId,
+                        onRefreshModels = onRefreshModels,
+                        onSetExportFormat = onSetExportFormat,
+                        onSetSampleRate = onSetSampleRate,
+                        onToggleToneExpanded = onToggleToneExpanded,
+                        onSetToneStyle = onSetToneStyle,
+                        onToggleDualSpeaker = onToggleDualSpeaker,
+                        onSetSpeakerAVoice = onSetSpeakerAVoice,
+                        onSetSpeakerBVoice = onSetSpeakerBVoice,
+                        onReadAloudDirect = onReadAloudDirect,
+                        onStopDirectRead = onStopDirectRead,
+                        onGenerateAndSave = onGenerateAndSave,
+                        onTogglePlay = onTogglePlay,
+                        onSeekBack5s = onSeekBack5s,
+                        onSeekForward5s = onSeekForward5s,
+                        onSeekTo = onSeekTo,
+                        onCycleSpeed = onCycleSpeed,
+                        onSaveDownloads = onSaveActiveDownloads,
+                        onShareAudio = { onShareFile(playerState.loadedFile) }
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    // Voice Design merged directly inside the Speech tab as a clean expandable section
+                    OutlinedButton(
+                        onClick = { voiceDesignExpanded = !voiceDesignExpanded },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, extra.buttonBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 54.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (voiceDesignExpanded) Icons.Default.ExpandLess else Icons.Default.RecordVoiceOver,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (voiceDesignExpanded) {
+                                "بستن بخش طراحی صدای اختصاصی (${state.customVoices.size})"
+                            } else {
+                                "۳. طراحی صدای اختصاصی و صداهای من (${state.customVoices.size})"
+                            }
+                        )
+                    }
+
+                    if (voiceDesignExpanded) {
+                        VoiceDesignTab(
+                            state = state,
+                            onApplyPreset = onApplyPreset,
+                            onSetDesignName = onSetDesignName,
+                            onSetDesignDescription = onSetDesignDescription,
+                            onSetDesignGender = onSetDesignGender,
+                            onSetDesignLanguage = onSetDesignLanguage,
+                            onSetDesignBaseVoice = onSetDesignBaseVoice,
+                            onToggleAutoSelect = onToggleAutoSelect,
+                            onCreateCustomVoice = onCreateCustomVoice,
+                            onUseCustomVoice = { id ->
+                                onUseCustomVoice(id)
+                                voiceDesignExpanded = false
+                            },
+                            onDeleteCustomVoice = onDeleteCustomVoice
+                        )
+                    }
+                }
+                1 -> ChatPreviewTab(
+                    healthyKeyCount = healthyCount,
+                    onOpenApiKeys = onOpenApiKeys
                 )
                 else -> AudioLibraryTab(
                     items = state.audioLibrary,
