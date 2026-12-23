@@ -1,17 +1,33 @@
 package com.ostadweb.avadan.data
 
+import com.ostadweb.avadan.BuildConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class AppThemeMode(val titleFa: String) {
-    DARK_LOW_GLARE("تاریک کم‌خیرگی"),
-    AMOLED_BLACK("مشکی خالص AMOLED"),
-    YELLOW_ON_BLACK("زرد روی مشکی")
+enum class AppThemeMode(
+    val titleFa: String,
+    val subtitleFa: String
+) {
+    SYSTEM("پیروی از سیستم", "تطبیق خودکار با حالت روشن یا تاریک گوشی"),
+    LIGHT("روشن معمولی", "ظاهر مدرن و شفاف برای استفاده روزمره"),
+    DARK("تیره معمولی", "حالت شب متعادل و مدرن"),
+    ACCESSIBILITY_DARK("دسترس‌پذیری تاریک (کم‌خیرگی)", "دکمه‌های تیره با متن سفید پرکنتراست (بدون خیرگی)"),
+    ACCESSIBILITY_AMOLED("دسترس‌پذیری AMOLED (کنتراست بالا)", "پس‌زمینه مشکی خالص، کادر مشخص و متن روشن")
+}
+
+@Serializable
+enum class AudioExportFormat(
+    val titleFa: String,
+    val extension: String,
+    val mimeType: String
+) {
+    M4A("M4A (AAC) — کم‌حجم برای اشتراک", "m4a", "audio/mp4"),
+    WAV("WAV — کیفیت استودیویی بدون فشرده‌سازی", "wav", "audio/wav")
 }
 
 @Serializable
 data class A11ySettings(
-    val themeMode: AppThemeMode = AppThemeMode.DARK_LOW_GLARE,
+    val themeMode: AppThemeMode = AppThemeMode.ACCESSIBILITY_DARK,
     val fontScale: Float = 1.0f,
     val extraLineSpacing: Boolean = false,
     val focusMode: Boolean = false,
@@ -97,6 +113,18 @@ data class SavedProfile(
     val toneStyle: String = ""
 )
 
+@Serializable
+data class AudioLibraryItem(
+    val id: String,
+    val title: String,
+    val fileName: String,
+    val format: AudioExportFormat = AudioExportFormat.WAV,
+    val voiceLabel: String,
+    val textPreview: String,
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val sizeBytes: Long = 0L
+)
+
 data class VoicePreset(
     val titleFa: String,
     val descriptionFa: String,
@@ -109,6 +137,7 @@ object AppCatalogs {
     const val TUTORIAL_VIDEO_URL = "https://www.youtube.com/watch?v=QHiNAH97ErA"
     const val AI_STUDIO_KEY_URL = "https://aistudio.google.com/apikey"
     const val FEEDBACK_EMAIL = "mailto:support@skillvid.com?subject=Avadan%20Android%20Feedback"
+    const val VOICE_PREVIEW_SAMPLE_FA = "سلام، این نمونه صدای انتخابی شما در برنامه آوادان است."
 
     val defaultModels = listOf(
         TtsModelOption("gemini-2.5-flash-preview-tts", "Gemini 2.5 Flash TTS", "پایدار، سریع و پیشنهادی"),
@@ -240,6 +269,7 @@ object AppCatalogs {
         )
     )
 }
+
 @Serializable
 data class DriveSyncPreferences(
     val includeApiKeys: Boolean = false,
@@ -267,7 +297,7 @@ data class EncryptedBlob(
 @Serializable
 data class AvadanBackupDocument(
     val schemaVersion: Int = 1,
-    val appVersion: String = "0.1.5",
+    val appVersion: String = BuildConfig.VERSION_NAME,
     val createdAtIso: String,
     val includedSections: List<String>,
     val encryptedApiKeys: EncryptedBlob? = null,

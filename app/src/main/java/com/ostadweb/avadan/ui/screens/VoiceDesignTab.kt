@@ -1,18 +1,26 @@
 package com.ostadweb.avadan.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ostadweb.avadan.data.AppCatalogs
 import com.ostadweb.avadan.data.VoiceGender
+import com.ostadweb.avadan.data.VoicePreset
 import com.ostadweb.avadan.ui.AvadanUiState
-import com.ostadweb.avadan.ui.AvadanViewModel
+import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
 import com.ostadweb.avadan.ui.components.FullWidthAccessibleSelector
 import com.ostadweb.avadan.ui.components.SectionHeading
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
@@ -21,15 +29,24 @@ import com.ostadweb.avadan.ui.theme.LocalAvadanColors
 @Composable
 fun VoiceDesignTab(
     state: AvadanUiState,
-    vm: AvadanViewModel
+    onApplyPreset: (VoicePreset) -> Unit,
+    onSetDesignName: (String) -> Unit,
+    onSetDesignDescription: (String) -> Unit,
+    onSetDesignGender: (VoiceGender) -> Unit,
+    onSetDesignLanguage: (String) -> Unit,
+    onSetDesignBaseVoice: (String) -> Unit,
+    onToggleAutoSelect: () -> Unit,
+    onCreateCustomVoice: () -> Unit,
+    onUseCustomVoice: (String) -> Unit,
+    onDeleteCustomVoice: (String) -> Unit
 ) {
     val extra = LocalAvadanColors.current
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(2.dp, extra.cardBorder),
+            border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -47,7 +64,7 @@ fun VoiceDesignTab(
                 ) {
                     AppCatalogs.voiceDesignPresets.forEach { preset ->
                         OutlinedButton(
-                            onClick = { vm.applyVoicePreset(preset) },
+                            onClick = { onApplyPreset(preset) },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) { Text(preset.titleFa) }
                     }
@@ -55,7 +72,7 @@ fun VoiceDesignTab(
 
                 OutlinedTextField(
                     value = state.designName,
-                    onValueChange = vm::setDesignName,
+                    onValueChange = onSetDesignName,
                     label = { Text("نام صدا (مثلاً: راوی گرم)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -63,7 +80,7 @@ fun VoiceDesignTab(
 
                 OutlinedTextField(
                     value = state.designDescription,
-                    onValueChange = vm::setDesignDescription,
+                    onValueChange = onSetDesignDescription,
                     label = { Text("توصیف صدا (سن، لهجه، لحن و سبک)") },
                     minLines = 3,
                     maxLines = 6,
@@ -75,7 +92,7 @@ fun VoiceDesignTab(
                     selectedText = state.designGender.labelFa,
                     items = VoiceGender.entries,
                     itemLabel = { it.labelFa },
-                    onSelect = vm::setDesignGender
+                    onSelect = onSetDesignGender
                 )
 
                 val langLabel = AppCatalogs.voiceDesignLanguages
@@ -85,7 +102,7 @@ fun VoiceDesignTab(
                     selectedText = langLabel,
                     items = AppCatalogs.voiceDesignLanguages,
                     itemLabel = { it.labelFa },
-                    onSelect = { vm.setDesignLanguage(it.code) }
+                    onSelect = { onSetDesignLanguage(it.code) }
                 )
 
                 val baseVoiceLabel = AppCatalogs.allVoices
@@ -95,36 +112,57 @@ fun VoiceDesignTab(
                     selectedText = baseVoiceLabel,
                     items = AppCatalogs.allVoices,
                     itemLabel = { it.displayFa },
-                    onSelect = { vm.setDesignBaseVoice(it.id) }
+                    onSelect = { onSetDesignBaseVoice(it.id) }
                 )
 
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Checkbox(
-                        checked = state.designSaveOnGoogle,
-                        onCheckedChange = { vm.toggleDesignSaveOnGoogle() }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "ذخیره در پروفایل صداهای من (آماده استفاده در تولید گفتار)",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-
-                Button(
-                    onClick = vm::createCustomVoice,
-                    shape = RoundedCornerShape(16.dp),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, extra.cardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 58.dp)
-                ) { Text("🎨 ساخت و ذخیره صدا") }
+                        .defaultMinSize(minHeight = 52.dp)
+                        .clickable(role = Role.Checkbox, onClick = onToggleAutoSelect)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "انتخاب خودکار این صدا پس از ساخت. ${if (state.designAutoSelectAfterCreate) "فعال" else "غیرفعال"}"
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = state.designAutoSelectAfterCreate,
+                            onCheckedChange = null
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "انتخاب خودکار این صدا در تب تولید گفتار پس از ساخت",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+
+                AvadanPrimaryButton(
+                    onClick = onCreateCustomVoice,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                ) {
+                    Icon(Icons.Default.AddCircleOutline, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("ساخت و ذخیره صدا")
+                }
             }
         }
 
         // Saved custom voices list
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(2.dp, extra.cardBorder),
+            border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,7 +176,7 @@ fun VoiceDesignTab(
                 } else {
                     state.customVoices.forEach { cv ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, extra.cardBorder),
                             modifier = Modifier.fillMaxWidth()
@@ -155,15 +193,16 @@ fun VoiceDesignTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        onClick = {
-                                            vm.setCustomVoiceId(cv.id)
-                                            vm.selectTab(0)
-                                        },
+                                    AvadanPrimaryButton(
+                                        onClick = { onUseCustomVoice(cv.id) },
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                    ) { Text("استفاده در گفتار") }
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("استفاده در گفتار")
+                                    }
                                     OutlinedButton(
-                                        onClick = { vm.deleteCustomVoice(cv.id) },
+                                        onClick = { onDeleteCustomVoice(cv.id) },
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         Icon(Icons.Default.Delete, contentDescription = null, tint = extra.danger)

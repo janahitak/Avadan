@@ -2,6 +2,8 @@ package com.ostadweb.avadan.data
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -36,49 +38,110 @@ class GeminiTtsRepository(
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    suspend fun generateSpeechWav(
+    suspend fun generateSpeechPcmChunks(
         req: SpeechGenerationRequest,
         onStatus: (String) -> Unit
-    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+    ): Result<List<Pair<ByteArray, Int>>> = withContext(Dispatchers.IO) {
         val chunks = if (req.splitLongText) splitTextSmart(req.text, maxChars = 900) else listOf(req.text.trim())
         val pcmResults = mutableListOf<Pair<ByteArray, Int>>()
 
         for ((index, chunk) in chunks.withIndex()) {
+            currentCoroutineContext().ensureActive()
             if (chunks.size > 1) {
                 onStatus("تولید بخش ${index + 1} از ${chunks.size}...")
             } else {
                 onStatus("در حال ارسال به Gemini TTS...")
             }
 
-            val promptText = buildDirectorPrompt(
-                chunk = chunk,
-                languageCode = req.languageCode,
-                toneStyle = req.toneStyle,
-                customVoiceDescription = req.customVoiceDescription
-            )
-
-            val payload = buildTtsPayload(
-                promptText = promptText,
-                voiceName = req.voiceName,
-                dualSpeakerEnabled = req.dualSpeakerEnabled,
-                speakerAVoice = req.speakerAVoice,
-                speakerBVoice = req.speakerBVoice
-            )
-
-            val chunkResult = keyPool.executeWithFailover(onKeySwitch = onStatus) { keyEntry ->
-                callGenerateAudio(keyEntry.key, req.modelId, payload)
-            }
-
+            val chunkResult = fetchChunkAudio(req, chunk, onStatus)
             if (chunkResult.isFailure) {
-                return@withContext Result.failure(chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در تولید صدا"))
+                return@withContext Result.failure(
+                    chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در تولید صدا")
+                )
             }
-
-            val rawBytes = chunkResult.getOrThrow()
-            pcmResults.add(AudioEncoder.extractPcmBytes(rawBytes))
+            pcmResults.add(AudioEncoder.extractPcmBytes(chunkResult.getOrThrow()))
         }
 
-        val finalWav = AudioEncoder.buildWavFromPcmChunks(pcmResults, req.targetSampleRateHz)
-        Result.success(finalWav)
+        Result.success(pcmResults)
+    }
+
+    /**
+     * Streams PCM chunks directly to caller without saving any file to storage.
+     */
+    suspend fun streamSpeechPcmChunks(
+        req: SpeechGenerationRequest,
+        onStatus: (String) -> Unit,
+        onChunkReady: suspend (pcmBytes: ByteArray, sampleRate: Int, chunkIndex: Int, totalChunks: Int) -> Unit
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val chunks = if (req.splitLongText) splitTextSmart(req.text, maxChars = 700) else listOf(req.text.trim())
+
+        for ((index, chunk) in chunks.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (chunks.size > 1) {
+                onStatus("خوانش فوری بخش ${index + 1} از ${chunks.size}...")
+            } else {
+                onStatus("در حال آماده‌سازی خوانش فوری...")
+            }
+
+            val chunkResult = fetchChunkAudio(req, chunk, onStatus)
+            if (chunkResult.isFailure) {
+                return@withContext Result.failure(
+                    chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در خوانش فوری صدا")
+                )
+            }
+            val (pcm, sampleRate) = AudioEncoder.extractPcmBytes(chunkResult.getOrThrow())
+            onChunkReady(pcm, sampleRate, index + 1, chunks.size)
+        }
+
+        Result.success(Unit)
+    }
+
+    suspend fun generateVoicePreviewPcm(
+        modelId: String,
+        voiceName: String,
+        customVoiceDescription: String?,
+        onStatus: (String) -> Unit
+    ): Result<Pair<ByteArray, Int>> = withContext(Dispatchers.IO) {
+        val req = SpeechGenerationRequest(
+            text = AppCatalogs.VOICE_PREVIEW_SAMPLE_FA,
+            modelId = modelId,
+            voiceName = voiceName,
+            languageCode = "fa-IR",
+            toneStyle = "",
+            customVoiceDescription = customVoiceDescription,
+            dualSpeakerEnabled = false,
+            speakerAVoice = voiceName,
+            speakerBVoice = voiceName,
+            splitLongText = false,
+            targetSampleRateHz = 24000
+        )
+        val res = fetchChunkAudio(req, req.text, onStatus)
+        res.map { AudioEncoder.extractPcmBytes(it) }
+    }
+
+    private suspend fun fetchChunkAudio(
+        req: SpeechGenerationRequest,
+        chunk: String,
+        onStatus: (String) -> Unit
+    ): Result<ByteArray> {
+        val promptText = buildDirectorPrompt(
+            chunk = chunk,
+            languageCode = req.languageCode,
+            toneStyle = req.toneStyle,
+            customVoiceDescription = req.customVoiceDescription
+        )
+
+        val payload = buildTtsPayload(
+            promptText = promptText,
+            voiceName = req.voiceName,
+            dualSpeakerEnabled = req.dualSpeakerEnabled,
+            speakerAVoice = req.speakerAVoice,
+            speakerBVoice = req.speakerBVoice
+        )
+
+        return keyPool.executeWithFailover(onKeySwitch = onStatus) { keyEntry ->
+            callGenerateAudio(keyEntry.key, req.modelId, payload)
+        }
     }
 
     suspend fun injectEmotionsWithAi(

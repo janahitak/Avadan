@@ -13,6 +13,9 @@ class SecureStorage(context: Context) {
         encodeDefaults = true
     }
 
+    var isEncryptionFallbackActive: Boolean = false
+        private set
+
     private val encryptedPrefs: SharedPreferences = try {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -25,6 +28,7 @@ class SecureStorage(context: Context) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     } catch (_: Exception) {
+        isEncryptionFallbackActive = true
         context.getSharedPreferences("avadan_secure_keys_fallback_v1", Context.MODE_PRIVATE)
     }
 
@@ -49,7 +53,12 @@ class SecureStorage(context: Context) {
 
     fun loadA11ySettings(): A11ySettings {
         val raw = appPrefs.getString("a11y_settings", null) ?: return A11ySettings()
-        return runCatching { json.decodeFromString<A11ySettings>(raw) }.getOrDefault(A11ySettings())
+        // Graceful migration from legacy theme enum names
+        val migrated = raw
+            .replace("\"DARK_LOW_GLARE\"", "\"ACCESSIBILITY_DARK\"")
+            .replace("\"AMOLED_BLACK\"", "\"ACCESSIBILITY_AMOLED\"")
+            .replace("\"YELLOW_ON_BLACK\"", "\"ACCESSIBILITY_AMOLED\"")
+        return runCatching { json.decodeFromString<A11ySettings>(migrated) }.getOrDefault(A11ySettings())
     }
 
     fun saveA11ySettings(settings: A11ySettings) {
@@ -87,6 +96,24 @@ class SecureStorage(context: Context) {
 
     fun saveDraftHistory(items: List<String>) {
         appPrefs.edit().putString("draft_history", json.encodeToString(items.take(25))).apply()
+    }
+
+    fun loadAudioLibrary(): List<AudioLibraryItem> {
+        val raw = appPrefs.getString("audio_library_items", null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<AudioLibraryItem>>(raw) }.getOrDefault(emptyList())
+    }
+
+    fun saveAudioLibrary(items: List<AudioLibraryItem>) {
+        appPrefs.edit().putString("audio_library_items", json.encodeToString(items.take(100))).apply()
+    }
+
+    fun loadExportFormat(): AudioExportFormat {
+        val raw = appPrefs.getString("audio_export_format", null) ?: return AudioExportFormat.M4A
+        return runCatching { AudioExportFormat.valueOf(raw) }.getOrDefault(AudioExportFormat.M4A)
+    }
+
+    fun saveExportFormat(format: AudioExportFormat) {
+        appPrefs.edit().putString("audio_export_format", format.name).apply()
     }
 
     fun loadDriveSyncPrefs(): DriveSyncPreferences {

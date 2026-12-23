@@ -1,40 +1,34 @@
-# Android / Gradle build outputs
-.gradle/
-build/
-**/build/
-captures/
-.externalNativeBuild/
-.cxx/
-*.iml
-.idea/
-*.hprof
-
-# Local machine configuration
-local.properties
-
-# Local release signing secrets (never commit to GitHub)
+# Local release signing secrets (NEVER commit to GitHub)
 _local_signing/
-signing-secrets.json
-
-# Environment files
-.env
-.env.*
-*.env
-
-# Signing material and secrets (never commit these)
 *.jks
 *.keystore
 *.base64
+signing-secrets.json
+keystore.properties
+keystore/
+secrets/
 *.p12
 *.pfx
 *.pem
 *.key
-keystore.properties
-keystore/
-secrets/
 id_rsa*
 id_ed25519*
+.env
+.env.*
+*.env
 
-# OS files
+# Android / Gradle build outputs
+.gradle/
+build/
+**/build/
+app/build/
+dist/
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+local.properties
+.idea/
+*.iml
 .DS_Store
 Thumbs.db

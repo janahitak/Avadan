@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.ostadweb.avadan.data.ApiKeyEntry
 import com.ostadweb.avadan.data.ApiKeyStatus
 import com.ostadweb.avadan.data.AppCatalogs
+import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
 import com.ostadweb.avadan.ui.components.SectionHeading
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
 
@@ -28,6 +29,7 @@ import com.ostadweb.avadan.ui.theme.LocalAvadanColors
 fun ApiKeysSheet(
     keys: List<ApiKeyEntry>,
     activeKeyId: String?,
+    isEncryptionFallbackActive: Boolean,
     onDismiss: () -> Unit,
     onAddSingle: (label: String, key: String) -> Unit,
     onAddBulk: (multiline: String) -> Unit,
@@ -57,10 +59,34 @@ fun ApiKeysSheet(
             item {
                 SectionHeading("مخزن کلیدهای API (${keys.size} از ${AppCatalogs.MAX_API_KEYS})")
                 Text(
-                    text = "کلیدها به‌صورت رمزنگاری‌شده فقط روی گوشی ذخیره می‌شوند. آوادان برای جابه‌جایی ایمن، روی کلید فعال می‌ماند و فقط هنگام محدودیت (429) یا خطا پس از مکث کوتاه به کلید آماده بعدی سوئیچ می‌کند.",
+                    text = "کلیدها فقط روی گوشی شما ذخیره می‌شوند. آوادان روی کلید فعال می‌ماند و فقط هنگام محدودیت (429) یا خطا به کلید آماده بعدی سوئیچ می‌کند.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            if (isEncryptionFallbackActive) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, extra.warning),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = extra.warning)
+                            Text(
+                                text = "توجه امنیتی: حافظه رمزنگاری‌شده اندروید (Keystore) روی این دستگاه در دسترس نبود و کلیدها در حافظه خصوصی استاندارد برنامه نگهداری می‌شوند.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extra.warning
+                            )
+                        }
+                    }
+                }
             }
 
             item {
@@ -110,15 +136,13 @@ fun ApiKeysSheet(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Button(
+                        AvadanPrimaryButton(
                             onClick = {
                                 onAddSingle(labelInput, keyInput)
                                 labelInput = ""
                                 keyInput = ""
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 52.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
@@ -141,15 +165,13 @@ fun ApiKeysSheet(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Button(
+                        AvadanPrimaryButton(
                             onClick = {
                                 onAddBulk(bulkInput)
                                 bulkInput = ""
                                 bulkMode = false
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 52.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) { Text("ثبت همه کلیدها") }
                     }
                 }
@@ -174,9 +196,9 @@ fun ApiKeysSheet(
                     }
 
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(if (isActive) 3.dp else 1.dp, if (isActive) extra.focusRing else extra.cardBorder),
+                        border = BorderStroke(if (isActive) 2.5.dp else 1.dp, if (isActive) extra.focusRing else extra.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -188,11 +210,22 @@ fun ApiKeysSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (isActive) "★ ${entry.label}" else entry.label,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isActive) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = "کلید فعال",
+                                            tint = extra.focusRing,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                    }
+                                    Text(
+                                        text = entry.label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Text(
                                     text = entry.status.labelFa,
                                     style = MaterialTheme.typography.labelLarge,

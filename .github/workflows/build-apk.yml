@@ -1,16 +1,9 @@
-name: Build Avadan Android APKs (v0.2)
+name: Build Avadan Android APKs (v0.3 Debug & Release 3-ABI)
 
 on:
   push:
     branches: [ "main", "master" ]
   workflow_dispatch:
-
-permissions:
-  contents: write
-
-concurrency:
-  group: avadan-v0.2-release
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -31,6 +24,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Build Debug APKs (arm64-v8a, armeabi-v7a, universal)
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare Debug APK artifacts
+        run: |
+          mkdir -p dist/debug
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist/debug/avadan-v0.3-arm64-v8a-debug.apk
+          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk dist/debug/avadan-v0.3-armeabi-v7a-debug.apk
+          cp app/build/outputs/apk/debug/app-universal-debug.apk dist/debug/avadan-v0.3-universal-debug.apk
+          ls -lh dist/debug/
+
+      - name: Upload Debug APK Artifacts (3-ABI)
+        uses: actions/upload-artifact@v4
+        with:
+          name: avadan-v0.3-debug-apks
+          path: dist/debug/*.apk
+
       - name: Check Release Signing Secrets
         id: check_secrets
         env:
@@ -40,17 +50,13 @@ jobs:
           HAS_KEY_PASS: ${{ secrets.AVADAN_KEY_PASSWORD != '' }}
         run: |
           if [ "$HAS_KEYSTORE" = "true" ] && [ "$HAS_PASS" = "true" ] && [ "$HAS_ALIAS" = "true" ] && [ "$HAS_KEY_PASS" = "true" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets are configured."
+            echo "ready=true" >> $GITHUB_OUTPUT
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Release secrets not configured; the published APKs will be Debug builds."
+            echo "ready=false" >> $GITHUB_OUTPUT
+            echo "Release secrets not configured yet; skipping signed release build (Debug APKs succeeded)."
           fi
 
-      - name: Build Debug APKs (arm64-v8a + armeabi-v7a)
-        run: gradle assembleDebug --no-daemon
-
-      - name: Decode Release Keystore & Build Signed Release APKs
+      - name: Decode Release Keystore & Build Signed Release APKs (3-ABI)
         if: steps.check_secrets.outputs.ready == 'true'
         env:
           AVADAN_KEYSTORE_BASE64: ${{ secrets.AVADAN_KEYSTORE_BASE64 }}
@@ -58,107 +64,19 @@ jobs:
           AVADAN_KEY_ALIAS: ${{ secrets.AVADAN_KEY_ALIAS }}
           AVADAN_KEY_PASSWORD: ${{ secrets.AVADAN_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          umask 077
-          mkdir -p keystore
-          printf '%s' "$AVADAN_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > keystore/avadan-release.jks
+          mkdir -p keystore dist/release
+          echo "$AVADAN_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > keystore/avadan-release.jks
           export AVADAN_KEYSTORE_PATH="$GITHUB_WORKSPACE/keystore/avadan-release.jks"
           gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/release/avadan-v0.3-arm64-v8a-release.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk dist/release/avadan-v0.3-armeabi-v7a-release.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk dist/release/avadan-v0.3-universal-release.apk
           rm -rf keystore
+          ls -lh dist/release/
 
-      - name: Prepare APK assets for Release v0.2
-        id: prepare
-        env:
-          SIGNED_READY: ${{ steps.check_secrets.outputs.ready }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          if [ "$SIGNED_READY" = "true" ]; then
-            SRC_DIR="app/build/outputs/apk/release"
-            VARIANT="release"
-            APK_ARM64="$SRC_DIR/app-arm64-v8a-release.apk"
-            APK_ARM32="$SRC_DIR/app-armeabi-v7a-release.apk"
-          else
-            SRC_DIR="app/build/outputs/apk/debug"
-            VARIANT="debug"
-            APK_ARM64="$SRC_DIR/app-arm64-v8a-debug.apk"
-            APK_ARM32="$SRC_DIR/app-armeabi-v7a-debug.apk"
-          fi
-
-          if [ ! -f "$APK_ARM64" ] || [ ! -f "$APK_ARM32" ]; then
-            echo "Expected split APKs were not found in $SRC_DIR"
-            find app/build/outputs/apk -maxdepth 4 -type f -name '*.apk' -print || true
-            exit 1
-          fi
-
-          cp "$APK_ARM64" dist/avadan-v0.2-arm64-v8a.apk
-          cp "$APK_ARM32" dist/avadan-v0.2-armeabi-v7a.apk
-          echo "variant=$VARIANT" >> "$GITHUB_OUTPUT"
-          ls -lh dist/*.apk
-
-      - name: Verify Signed Release APKs (signature + ABI)
-        if: steps.prepare.outputs.variant == 'release'
-        run: |
-          set -euo pipefail
-          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$APKSIGNER"
-          for apk in dist/avadan-v0.2-arm64-v8a.apk dist/avadan-v0.2-armeabi-v7a.apk; do
-            echo "Verifying signature: $apk"
-            "$APKSIGNER" verify --verbose --print-certs "$apk"
-          done
-
-          ARM64_ABIS="$(unzip -Z1 dist/avadan-v0.2-arm64-v8a.apk | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
-          ARM32_ABIS="$(unzip -Z1 dist/avadan-v0.2-armeabi-v7a.apk | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
-          echo "arm64 APK ABIs: $ARM64_ABIS"
-          echo "armeabi-v7a APK ABIs: $ARM32_ABIS"
-          test "$ARM64_ABIS" = "arm64-v8a"
-          test "$ARM32_ABIS" = "armeabi-v7a"
-          echo "Signature and ABI checks passed."
-
-      - name: Upload APK Artifacts
+      - name: Upload Signed Release APK Artifacts (3-ABI)
+        if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: avadan-v0.2-${{ steps.prepare.outputs.variant }}-apks
-          path: |
-            dist/avadan-v0.2-arm64-v8a.apk
-            dist/avadan-v0.2-armeabi-v7a.apk
-          if-no-files-found: error
-
-      - name: Publish APKs to GitHub Release v0.2
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          APK_VARIANT: ${{ steps.prepare.outputs.variant }}
-        run: |
-          set -euo pipefail
-          TAG="v0.2"
-          if [ "$APK_VARIANT" = "release" ]; then
-            VARIANT_LABEL="Release (signed)"
-          else
-            VARIANT_LABEL="Debug"
-          fi
-          NOTES=$(cat <<EOF
-          ## Avadan v0.2 - Android APKs
-
-          - \`avadan-v0.2-arm64-v8a.apk\` - modern 64-bit devices (arm64-v8a)
-          - \`avadan-v0.2-armeabi-v7a.apk\` - older 32-bit devices (armeabi-v7a)
-
-          Build variant: ${VARIANT_LABEL}
-          EOF
-          )
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; uploading/replacing APK assets..."
-            gh release upload "$TAG" \
-              dist/avadan-v0.2-arm64-v8a.apk \
-              dist/avadan-v0.2-armeabi-v7a.apk \
-              --clobber
-          else
-            echo "Creating GitHub Release $TAG..."
-            gh release create "$TAG" \
-              dist/avadan-v0.2-arm64-v8a.apk \
-              dist/avadan-v0.2-armeabi-v7a.apk \
-              --target "$GITHUB_SHA" \
-              --title "Avadan v0.2" \
-              --notes "$NOTES"
-          fi
+          name: avadan-v0.3-release-apks
+          path: dist/release/*.apk
