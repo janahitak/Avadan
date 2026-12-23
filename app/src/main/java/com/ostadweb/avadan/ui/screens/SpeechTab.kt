@@ -653,14 +653,14 @@ fun SpeechTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AppCatalogs.emotionSnippets.forEach { (label, snippet) ->
+                    AppCatalogs.emotionTags.forEach { (tag, _) ->
                         AvadanSecondaryButton(
                             onClick = {
-                                onAppendSnippet(snippet)
+                                onAppendSnippet(tag)
                                 showEmotionPicker = false
                             },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                        ) { Text(label) }
+                        ) { Text(tag) }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
