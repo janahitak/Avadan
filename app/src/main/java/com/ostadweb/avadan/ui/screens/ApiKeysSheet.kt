@@ -137,8 +137,7 @@ fun ApiKeysSheet(
                                 onValueChange = { bulkInput = it },
                                 minLines = 4,
                                 maxLines = 8,
-                                placeholder = { Text("Email1: AIza...
-Email2: AIza...") },
+                                placeholder = { Text("Email1: AIza...\nEmail2: AIza...") },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

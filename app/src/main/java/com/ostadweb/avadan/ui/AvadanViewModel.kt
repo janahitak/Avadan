@@ -207,8 +207,7 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
         val next = if (snippet in listOf("َ", "ِ", "ُ")) {
             current + snippet
         } else {
-            if (current.isBlank() || current.endsWith(" ") || current.endsWith("
-")) "$current$snippet " else "$current $snippet "
+            if (current.isBlank() || current.endsWith(" ") || current.endsWith("\n")) "$current$snippet " else "$current $snippet "
         }
         updateText(next)
     }

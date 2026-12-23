@@ -177,8 +177,7 @@ class GeminiTtsRepository(
         return if (cues.isEmpty()) {
             chunk
         } else {
-            "Read the following text naturally (${cues.joinToString("; ")}):
-$chunk"
+            "Read the following text naturally (${cues.joinToString("; ")}):\n$chunk"
         }
     }
 
@@ -328,8 +327,7 @@ $chunk"
 
         for (para in paragraphs) {
             if (buffer.length + para.length + 1 <= maxChars) {
-                if (buffer.isNotEmpty()) buffer.append("
-")
+                if (buffer.isNotEmpty()) buffer.append("\n")
                 buffer.append(para)
             } else {
                 if (buffer.isNotEmpty()) {
