@@ -2,6 +2,10 @@ package com.ostadweb.avadan.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -16,6 +20,9 @@ import java.util.Locale
 
 object AudioEncoder {
     private const val DEFAULT_INPUT_RATE = 24000
+
+    fun getLibraryDir(context: Context): File =
+        File(context.filesDir, "audio_library").apply { mkdirs() }
 
     /**
      * Extracts raw 16-bit mono PCM bytes from either a RIFF/WAV blob or raw PCM blob.
@@ -32,7 +39,6 @@ object AudioEncoder {
                 .int
                 .takeIf { it in 8000..96000 } ?: DEFAULT_INPUT_RATE
 
-            // Locate 'data' subchunk safely
             var offset = 12
             while (offset + 8 <= audioBytes.size) {
                 val id = String(audioBytes, offset, 4, Charsets.US_ASCII)
@@ -76,7 +82,7 @@ object AudioEncoder {
         return out
     }
 
-    fun buildWavFromPcmChunks(
+    fun mergePcmChunks(
         pcmChunks: List<Pair<ByteArray, Int>>,
         targetSampleRate: Int
     ): ByteArray {
@@ -85,8 +91,7 @@ object AudioEncoder {
             val normalized = resamplePcm16Mono(pcm, rate, targetSampleRate)
             merged.write(normalized)
         }
-        val pcmData = merged.toByteArray()
-        return wrapPcmAsWav(pcmData, targetSampleRate, channels = 1, bitsPerSample = 16)
+        return merged.toByteArray()
     }
 
     fun wrapPcmAsWav(
@@ -104,7 +109,7 @@ object AudioEncoder {
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
             putInt(16)
-            putShort(1.toShort()) // PCM
+            putShort(1.toShort())
             putShort(channels.toShort())
             putInt(sampleRate)
             putInt(byteRate)
@@ -117,21 +122,143 @@ object AudioEncoder {
         return header + pcmData
     }
 
-    fun writeToCacheFile(context: Context, wavBytes: ByteArray): File {
-        val dir = File(context.cacheDir, "audio").apply { mkdirs() }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val file = File(dir, "avadan_$stamp.wav")
-        FileOutputStream(file).use { it.write(wavBytes) }
-        return file
+    /**
+     * Native Android MediaCodec (AAC-LC) + MediaMuxer (.m4a) encoder for lightweight sharing.
+     * Always run on Dispatchers.IO / Dispatchers.Default.
+     */
+    fun encodePcmToM4a(
+        pcmData: ByteArray,
+        sampleRate: Int,
+        outputFile: File,
+        bitRate: Int = 96_000
+    ): Result<File> = runCatching {
+        val mime = MediaFormat.MIMETYPE_AUDIO_AAC
+        val format = MediaFormat.createAudioFormat(mime, sampleRate, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+        }
+
+        val codec = MediaCodec.createEncoderByType(mime)
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var trackIndex = -1
+
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+
+            val bufferInfo = MediaCodec.BufferInfo()
+            var inputOffset = 0
+            var inputDone = false
+            var outputDone = false
+            val bytesPerSample = 2
+
+            while (!outputDone) {
+                if (!inputDone) {
+                    val inIndex = codec.dequeueInputBuffer(10_000L)
+                    if (inIndex >= 0) {
+                        val inBuffer = codec.getInputBuffer(inIndex)
+                        if (inBuffer != null) {
+                            inBuffer.clear()
+                            val remaining = pcmData.size - inputOffset
+                            if (remaining <= 0) {
+                                val ptsUs = (inputOffset.toLong() / bytesPerSample) * 1_000_000L / sampleRate
+                                codec.queueInputBuffer(inIndex, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                val chunkLen = remaining.coerceAtMost(inBuffer.capacity())
+                                inBuffer.put(pcmData, inputOffset, chunkLen)
+                                val ptsUs = (inputOffset.toLong() / bytesPerSample) * 1_000_000L / sampleRate
+                                codec.queueInputBuffer(inIndex, 0, chunkLen, ptsUs, 0)
+                                inputOffset += chunkLen
+                            }
+                        }
+                    }
+                }
+
+                val outIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000L)
+                when {
+                    outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        if (!muxerStarted) {
+                            trackIndex = muxer.addTrack(codec.outputFormat)
+                            muxer.start()
+                            muxerStarted = true
+                        }
+                    }
+                    outIndex >= 0 -> {
+                        val encoded = codec.getOutputBuffer(outIndex)
+                        if (encoded != null && bufferInfo.size > 0 &&
+                            (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
+                            muxerStarted
+                        ) {
+                            encoded.position(bufferInfo.offset)
+                            encoded.limit(bufferInfo.offset + bufferInfo.size)
+                            muxer.writeSampleData(trackIndex, encoded, bufferInfo)
+                        }
+                        codec.releaseOutputBuffer(outIndex, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
+                        }
+                    }
+                }
+            }
+            if (!outputFile.exists() || outputFile.length() == 0L) {
+                error("خروجی M4A خالی است.")
+            }
+            outputFile
+        } finally {
+            runCatching { codec.stop() }
+            runCatching { codec.release() }
+            if (muxerStarted) {
+                runCatching { muxer?.stop() }
+            }
+            runCatching { muxer?.release() }
+        }
     }
+
+    /**
+     * Saves merged PCM chunks persistently into app filesDir/audio_library as M4A (with WAV fallback) or WAV.
+     */
+    fun saveAudioToLibrary(
+        context: Context,
+        pcmChunks: List<Pair<ByteArray, Int>>,
+        targetSampleRate: Int,
+        requestedFormat: AudioExportFormat
+    ): Pair<File, AudioExportFormat> {
+        val dir = getLibraryDir(context)
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val pcmData = mergePcmChunks(pcmChunks, targetSampleRate)
+
+        if (requestedFormat == AudioExportFormat.M4A) {
+            val m4aFile = File(dir, "avadan_$stamp.m4a")
+            val encoded = encodePcmToM4a(pcmData, targetSampleRate, m4aFile)
+            if (encoded.isSuccess) {
+                return m4aFile to AudioExportFormat.M4A
+            } else {
+                runCatching { m4aFile.delete() }
+            }
+        }
+
+        val wavFile = File(dir, "avadan_$stamp.wav")
+        val wavBytes = wrapPcmAsWav(pcmData, targetSampleRate, channels = 1, bitsPerSample = 16)
+        FileOutputStream(wavFile).use { it.write(wavBytes) }
+        return wavFile to AudioExportFormat.WAV
+    }
+
+    fun mimeTypeForFile(file: File): String =
+        if (file.extension.equals("m4a", ignoreCase = true)) "audio/mp4" else "audio/wav"
 
     fun saveToPublicDownloads(context: Context, sourceFile: File): Result<String> {
         return runCatching {
             val fileName = sourceFile.name
+            val mime = mimeTypeForFile(sourceFile)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                    put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
                     put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Avadan")
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }

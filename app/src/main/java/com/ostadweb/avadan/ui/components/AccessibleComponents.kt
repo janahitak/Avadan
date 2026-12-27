@@ -4,7 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -12,106 +12,215 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ostadweb.avadan.data.A11ySettings
 import com.ostadweb.avadan.player.PlayerState
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
-import kotlin.math.roundToInt
 
 @Composable
 fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .padding(vertical = 4.dp)
+            .padding(vertical = 2.dp)
             .semantics { heading() }
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AvadanA11yBar(
-    settings: A11ySettings,
-    onDecreaseFont: () -> Unit,
-    onIncreaseFont: () -> Unit,
-    onCycleTheme: () -> Unit,
-    onToggleSpacing: () -> Unit,
-    onToggleFocusMode: () -> Unit
+fun AvadanPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val extra = LocalAvadanColors.current
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        border = if (extra.isAccessibilityTheme) BorderStroke(1.5.dp, extra.buttonBorder) else null,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = extra.primaryButtonContainer,
+            contentColor = extra.primaryButtonContent,
+            disabledContainerColor = extra.primaryButtonContainer.copy(alpha = 0.45f),
+            disabledContentColor = extra.primaryButtonContent.copy(alpha = 0.7f)
+        ),
+        contentPadding = contentPadding,
+        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        content = content
+    )
+}
+
+/**
+ * Ghost / secondary button matching tools.skillvid.com/voice/ (.btn.ghost: #171D2B + crisp text).
+ */
+@Composable
+fun AvadanSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    highlighted: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val extra = LocalAvadanColors.current
+    val borderColor = if (highlighted) extra.accentBorder else extra.buttonBorder
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(if (highlighted || extra.isAccessibilityTheme) 1.5.dp else 1.dp, borderColor),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = extra.secondaryButtonContainer,
+            contentColor = extra.secondaryButtonContent,
+            disabledContainerColor = extra.secondaryButtonContainer.copy(alpha = 0.5f),
+            disabledContentColor = extra.secondaryButtonContent.copy(alpha = 0.5f)
+        ),
+        contentPadding = contentPadding,
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        content = content
+    )
+}
+
+/**
+ * Translucent violet AI action button matching tools.skillvid.com/voice/ (.btn.ai).
+ */
+@Composable
+fun AvadanAiButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val extra = LocalAvadanColors.current
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.5.dp, extra.aiButtonBorder),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = extra.aiButtonContainer,
+            contentColor = extra.aiButtonContent,
+            disabledContainerColor = extra.aiButtonContainer.copy(alpha = 0.45f),
+            disabledContentColor = extra.aiButtonContent.copy(alpha = 0.5f)
+        ),
+        contentPadding = contentPadding,
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        content = content
+    )
+}
+
+/**
+ * Clean 2-option segmented toggle matching .app-tabs on tools.skillvid.com/voice/ (#0E1119 track + violet active pill).
+ */
+@Composable
+fun AvadanSegmentedToggle(
+    firstLabel: String,
+    secondLabel: String,
+    firstSelected: Boolean,
+    onSelectFirst: () -> Unit,
+    onSelectSecond: () -> Unit,
+    modifier: Modifier = Modifier,
+    firstIcon: ImageVector? = null,
+    secondIcon: ImageVector? = null
 ) {
     val extra = LocalAvadanColors.current
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(2.dp, extra.cardBorder),
-        modifier = Modifier.fillMaxWidth()
+        color = extra.inputContainer,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "نوار دسترس‌پذیری (${(settings.fontScale * 100).roundToInt()}٪ • ${settings.themeMode.titleFa})",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            SegmentPillItem(
+                label = firstLabel,
+                icon = firstIcon,
+                isSelected = firstSelected,
+                onClick = onSelectFirst,
+                modifier = Modifier.weight(1f)
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onDecreaseFont,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "کوچک کردن اندازه فونت" }
-                ) { Text("A-") }
+            SegmentPillItem(
+                label = secondLabel,
+                icon = secondIcon,
+                isSelected = !firstSelected,
+                onClick = onSelectSecond,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
 
-                OutlinedButton(
-                    onClick = onIncreaseFont,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "بزرگ کردن اندازه فونت تا ۲۰۰ درصد" }
-                ) { Text("A+") }
+@Composable
+private fun SegmentPillItem(
+    label: String,
+    icon: ImageVector?,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extra = LocalAvadanColors.current
+    val bgColor = if (isSelected) extra.primaryButtonContainer else Color.Transparent
+    val fgColor = if (isSelected) extra.primaryButtonContent else MaterialTheme.colorScheme.onSurfaceVariant
 
-                OutlinedButton(
-                    onClick = onCycleTheme,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "تغییر تم کنتراست بالا" }
-                ) {
-                    Icon(Icons.Default.Contrast, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("تم")
-                }
-
-                OutlinedButton(
-                    onClick = onToggleSpacing,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "تغییر فاصله خطوط" }
-                ) {
-                    Text(if (settings.extraLineSpacing) "فاصله خطوط: زیاد" else "فاصله خطوط: عادی")
-                }
-
-                OutlinedButton(
-                    onClick = onToggleFocusMode,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "تغییر حالت تمرکز" }
-                ) {
-                    Text(if (settings.focusMode) "حالت تمرکز: روشن" else "حالت تمرکز: خاموش")
-                }
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(10.dp),
+        border = if (isSelected && extra.isAccessibilityTheme) BorderStroke(1.dp, extra.buttonBorder) else null,
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = isSelected }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
             }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = fgColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 /**
- * Full-width accessible selector that opens a spacious bottom sheet,
- * preventing any text truncation (like 'emini 3.8') even at 200% font scale.
+ * Full-width accessible selector styled like --bg-soft (#0E1119) select boxes on tools.skillvid.com/voice/,
+ * opening a spacious bottom sheet to prevent text truncation at 200% font scale.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,25 +237,27 @@ fun <T> FullWidthAccessibleSelector(
     val extra = LocalAvadanColors.current
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        if (label.isNotBlank()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(2.dp, extra.cardBorder),
+            color = extra.inputContainer,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(if (extra.isAccessibilityTheme) 1.5.dp else 1.dp, extra.cardBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp)
-                .clickable { open = true }
-                .semantics { contentDescription = "$label: $selectedText. برای تغییر ضربه بزنید" }
+                .defaultMinSize(minHeight = 52.dp)
+                .clickable(onClickLabel = "تغییر $label") { open = true }
+                .semantics { contentDescription = "$label: $selectedText" }
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -155,14 +266,14 @@ fun <T> FullWidthAccessibleSelector(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
+                    imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -178,28 +289,26 @@ fun <T> FullWidthAccessibleSelector(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
+                SectionHeading(label.ifBlank { "انتخاب گزینه" }, modifier = Modifier.padding(bottom = 12.dp))
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 460.dp)
                 ) {
-                    items(items) { item ->
+                    itemsIndexed(
+                        items = items,
+                        key = { index, item -> "${index}_${itemLabel(item)}" }
+                    ) { _, item ->
                         val title = itemLabel(item)
                         val sub = itemSubtitle?.invoke(item).orEmpty()
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, extra.cardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .defaultMinSize(minHeight = 56.dp)
+                                .defaultMinSize(minHeight = 54.dp)
                                 .clickable {
                                     onSelect(item)
                                     open = false
@@ -230,6 +339,58 @@ fun <T> FullWidthAccessibleSelector(
     }
 }
 
+@Composable
+fun DirectPlaybackBanner(
+    label: String,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extra = LocalAvadanColors.current
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.5.dp, extra.accentBorder),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = label.ifBlank { "در حال خوانش فوری (بدون ذخیره فایل)..." },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(
+                onClick = onStop,
+                border = BorderStroke(1.5.dp, extra.danger),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Icon(Icons.Default.Stop, contentDescription = null, tint = extra.danger)
+                Spacer(Modifier.width(4.dp))
+                Text("توقف", color = extra.danger)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccessibleAudioPlayerCard(
@@ -246,20 +407,35 @@ fun AccessibleAudioPlayerCard(
     if (playerState.loadedFile == null) return
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        border = BorderStroke(if (extra.isAccessibilityTheme) 2.dp else 1.dp, extra.accentBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionHeading("پخش‌کننده صوتی آوادان")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                SectionHeading(
+                    text = playerState.loadedTitle.ifBlank { "پخش‌کننده صوتی آوادان" },
+                    modifier = Modifier.weight(1f)
+                )
+                if (playerState.isPreparing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.5.dp
+                    )
+                }
+            }
             Text(
                 text = "${formatMs(playerState.positionMs)} از ${formatMs(playerState.durationMs)} • سرعت ${playerState.speed}x",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Slider(
                 value = playerState.positionMs.toFloat(),
@@ -270,12 +446,13 @@ fun AccessibleAudioPlayerCard(
                     .semantics { contentDescription = "نوار پیشرفت پخش صدا" }
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                AvadanPrimaryButton(
                     onClick = onTogglePlay,
-                    modifier = Modifier.defaultMinSize(minWidth = 120.dp, minHeight = 56.dp)
+                    enabled = !playerState.isPreparing,
+                    modifier = Modifier.defaultMinSize(minWidth = 112.dp, minHeight = 52.dp)
                 ) {
                     Icon(
                         imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -285,39 +462,39 @@ fun AccessibleAudioPlayerCard(
                     Text(if (playerState.isPlaying) "توقف" else "پخش")
                 }
 
-                OutlinedButton(
+                AvadanSecondaryButton(
                     onClick = onSeekBack5s,
-                    modifier = Modifier.defaultMinSize(minWidth = 96.dp, minHeight = 56.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 52.dp)
                 ) { Text("۵- ثانیه") }
 
-                OutlinedButton(
+                AvadanSecondaryButton(
                     onClick = onSeekForward5s,
-                    modifier = Modifier.defaultMinSize(minWidth = 96.dp, minHeight = 56.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 52.dp)
                 ) { Text("۵+ ثانیه") }
 
-                OutlinedButton(
+                AvadanSecondaryButton(
                     onClick = onCycleSpeed,
-                    modifier = Modifier.defaultMinSize(minWidth = 96.dp, minHeight = 56.dp)
-                ) { Text("سرعت ${playerState.speed}x") }
+                    modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 52.dp)
+                ) { Text("${playerState.speed}x") }
             }
 
             HorizontalDivider(color = extra.cardBorder)
 
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                AvadanPrimaryButton(
                     onClick = onSaveDownloads,
-                    modifier = Modifier.defaultMinSize(minWidth = 140.dp, minHeight = 52.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 140.dp, minHeight = 48.dp)
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("ذخیره در Downloads")
                 }
-                OutlinedButton(
+                AvadanSecondaryButton(
                     onClick = onShare,
-                    modifier = Modifier.defaultMinSize(minWidth = 140.dp, minHeight = 52.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 132.dp, minHeight = 48.dp)
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
                     Spacer(Modifier.width(6.dp))

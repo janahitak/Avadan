@@ -1,17 +1,33 @@
 package com.ostadweb.avadan.data
 
+import com.ostadweb.avadan.BuildConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class AppThemeMode(val titleFa: String) {
-    DARK_LOW_GLARE("تاریک کم‌خیرگی"),
-    AMOLED_BLACK("مشکی خالص AMOLED"),
-    YELLOW_ON_BLACK("زرد روی مشکی")
+enum class AppThemeMode(
+    val titleFa: String,
+    val subtitleFa: String
+) {
+    SYSTEM("پیروی از سیستم", "تطبیق خودکار با حالت روشن یا تاریک گوشی"),
+    LIGHT("روشن معمولی", "ظاهر مدرن و شفاف برای استفاده روزمره"),
+    DARK("تیره معمولی", "هماهنگ با تم تاریک سایت مرجع آوا"),
+    ACCESSIBILITY_DARK("دسترس‌پذیری تاریک (کم‌خیرگی)", "دکمه‌های تیره با متن سفید پرکنتراست (بدون خیرگی)"),
+    ACCESSIBILITY_AMOLED("دسترس‌پذیری AMOLED (کنتراست بالا)", "پس‌زمینه مشکی خالص، کادر مشخص و متن روشن")
+}
+
+@Serializable
+enum class AudioExportFormat(
+    val titleFa: String,
+    val extension: String,
+    val mimeType: String
+) {
+    M4A("M4A (AAC) — کم‌حجم برای اشتراک", "m4a", "audio/mp4"),
+    WAV("WAV — کیفیت استودیویی بدون فشرده‌سازی", "wav", "audio/wav")
 }
 
 @Serializable
 data class A11ySettings(
-    val themeMode: AppThemeMode = AppThemeMode.DARK_LOW_GLARE,
+    val themeMode: AppThemeMode = AppThemeMode.ACCESSIBILITY_DARK,
     val fontScale: Float = 1.0f,
     val extraLineSpacing: Boolean = false,
     val focusMode: Boolean = false,
@@ -73,6 +89,29 @@ data class TtsModelOption(
 )
 
 @Serializable
+data class ChatModelOption(
+    val id: String,
+    val displayName: String,
+    val note: String = ""
+)
+
+@Serializable
+enum class ChatRole {
+    USER,
+    MODEL
+}
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val role: ChatRole,
+    val text: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+    val isStreaming: Boolean = false,
+    val isError: Boolean = false
+)
+
+@Serializable
 data class CustomVoice(
     val id: String,
     val name: String,
@@ -97,6 +136,18 @@ data class SavedProfile(
     val toneStyle: String = ""
 )
 
+@Serializable
+data class AudioLibraryItem(
+    val id: String,
+    val title: String,
+    val fileName: String,
+    val format: AudioExportFormat = AudioExportFormat.WAV,
+    val voiceLabel: String,
+    val textPreview: String,
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val sizeBytes: Long = 0L
+)
+
 data class VoicePreset(
     val titleFa: String,
     val descriptionFa: String,
@@ -104,16 +155,37 @@ data class VoicePreset(
     val suggestedBaseVoice: String
 )
 
+data class TonePreset(
+    val titleFa: String,
+    val instructionFa: String
+)
+
 object AppCatalogs {
     const val MAX_API_KEYS = 30
     const val TUTORIAL_VIDEO_URL = "https://www.youtube.com/watch?v=QHiNAH97ErA"
     const val AI_STUDIO_KEY_URL = "https://aistudio.google.com/apikey"
     const val FEEDBACK_EMAIL = "mailto:support@skillvid.com?subject=Avadan%20Android%20Feedback"
+    const val VOICE_PREVIEW_SAMPLE_FA = "سلام، این نمونه صدای انتخابی شما در برنامه آوادان است."
 
     val defaultModels = listOf(
         TtsModelOption("gemini-2.5-flash-preview-tts", "Gemini 2.5 Flash TTS", "پایدار، سریع و پیشنهادی"),
         TtsModelOption("gemini-2.5-pro-preview-tts", "Gemini 2.5 Pro TTS", "کیفیت استودیویی بالا"),
         TtsModelOption("gemini-3.1-flash-tts-preview", "Gemini 3.1 Flash TTS", "نسل جدید با کنترل احساسات")
+    )
+
+    val defaultChatModels = listOf(
+        ChatModelOption("gemini-2.5-flash", "Gemini 2.5 Flash", "سریع، رایگان و چندوجهی (پیشنهادی)"),
+        ChatModelOption("gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite", "بسیار سبک و پرسرعت"),
+        ChatModelOption("gemini-2.5-pro", "Gemini 2.5 Pro", "استدلال عمیق و دقیق")
+    )
+
+    val tonePresets = listOf(
+        TonePreset("گوینده خبر", "با لحن رسمی، شفاف، شمرده، مطمئن و بدون اغراق مانند یک گوینده خبر حرفه‌ای بخوان."),
+        TonePreset("راوی داستان", "با لحن گرم، روایی، احساسی و مکث‌های طبیعی مانند راوی کتاب صوتی بخوان."),
+        TonePreset("مدرس آموزشی", "با لحن واضح، صبور، ساختارمند و تأکید دقیق روی مفاهیم کلیدی آموزش بده."),
+        TonePreset("صمیمی و دوستانه", "با لحن محاوره‌ای، گرم، راحت و خودمانی مانند گفت‌وگو با یک دوست نزدیک صحبت کن."),
+        TonePreset("پرانرژی تبلیغاتی", "با لحن پرنشاط، رسا، محکم و هیجان‌انگیز مناسب تیزر و معرفی محصول اجرا کن."),
+        TonePreset("مدیتیشن و آرامش", "با صدای بسیار آرام، نرم، آهسته و آرامش‌بخش همراه با مکث‌های تنفسی ملایم بخوان.")
     )
 
     val speechLanguages = listOf(
@@ -240,6 +312,7 @@ object AppCatalogs {
         )
     )
 }
+
 @Serializable
 data class DriveSyncPreferences(
     val includeApiKeys: Boolean = false,
@@ -247,11 +320,12 @@ data class DriveSyncPreferences(
     val includeSettings: Boolean = true,
     val includeDrafts: Boolean = true,
     val includeCustomVoices: Boolean = true,
+    val includeChatHistory: Boolean = true,
     val lastBackupIso: String? = null,
     val connectedEmail: String? = null
 ) {
     fun hasAnySelected(): Boolean =
-        includeApiKeys || includeProfiles || includeSettings || includeDrafts || includeCustomVoices
+        includeApiKeys || includeProfiles || includeSettings || includeDrafts || includeCustomVoices || includeChatHistory
 }
 
 @Serializable
@@ -266,8 +340,8 @@ data class EncryptedBlob(
 
 @Serializable
 data class AvadanBackupDocument(
-    val schemaVersion: Int = 1,
-    val appVersion: String = "0.1.5",
+    val schemaVersion: Int = 2,
+    val appVersion: String = BuildConfig.VERSION_NAME,
     val createdAtIso: String,
     val includedSections: List<String>,
     val encryptedApiKeys: EncryptedBlob? = null,
@@ -275,5 +349,6 @@ data class AvadanBackupDocument(
     val a11ySettings: A11ySettings? = null,
     val draftText: String? = null,
     val draftHistory: List<String>? = null,
-    val customVoices: List<CustomVoice>? = null
+    val customVoices: List<CustomVoice>? = null,
+    val chatMessages: List<ChatMessage>? = null
 )
