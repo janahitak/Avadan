@@ -30,10 +30,10 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
 android {
     splits {
         abi {
-            enable = true
+            enable(true)
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            universalApk = true
+            universalApk(true)
         }
     }
     namespace = "com.ostadweb.avadan"
