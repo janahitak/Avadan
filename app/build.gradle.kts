@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -28,6 +28,12 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
 android {
+    splits {
+        enable true
+        reset()
+        include "arm64-v8a", "armeabi-v7a"
+        universalApk true
+    }
     namespace = "com.ostadweb.avadan"
     compileSdk = 35
 
@@ -35,21 +41,12 @@ android {
         applicationId = "com.ostadweb.avadan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.6"
+        versionCode = 7
+        versionName = "0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
-        }
-    }
-
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
         }
     }
 
@@ -69,8 +66,7 @@ android {
             applicationIdSuffix = ""
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -92,7 +88,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     packaging {
@@ -108,7 +103,6 @@ dependencies {
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.2")
 
@@ -117,6 +111,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.ui:ui-text-google-fonts")
 
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.google.android.gms:play-services-auth:21.2.0")

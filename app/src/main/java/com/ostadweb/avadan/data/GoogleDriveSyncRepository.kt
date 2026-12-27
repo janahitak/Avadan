@@ -2,7 +2,6 @@ package com.ostadweb.avadan.data
 
 import android.accounts.Account
 import android.content.Context
-import android.content.Intent
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.UserRecoverableAuthException
 import kotlinx.coroutines.Dispatchers
@@ -19,11 +18,6 @@ import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
-
-class DriveAuthRecoveryRequiredException(
-    val recoveryIntent: Intent,
-    message: String = "نیاز به تأیید مجوز دسترسی محدود به گوگل درایو است."
-) : Exception(message)
 
 class GoogleDriveSyncRepository(private val context: Context) {
     companion object {
@@ -117,11 +111,7 @@ class GoogleDriveSyncRepository(private val context: Context) {
                     throw mapHttpError(resp.code, raw)
                 }
                 try {
-                    val migrated = raw
-                        .replace("\"DARK_LOW_GLARE\"", "\"ACCESSIBILITY_DARK\"")
-                        .replace("\"AMOLED_BLACK\"", "\"ACCESSIBILITY_AMOLED\"")
-                        .replace("\"YELLOW_ON_BLACK\"", "\"ACCESSIBILITY_AMOLED\"")
-                    json.decodeFromString<AvadanBackupDocument>(migrated)
+                    json.decodeFromString<AvadanBackupDocument>(raw)
                 } catch (_: Exception) {
                     throw IllegalStateException("فایل پشتیبان دریافت‌شده ناقص یا ناسازگار است؛ هیچ تغییری در برنامه اعمال نشد.")
                 }
@@ -132,12 +122,8 @@ class GoogleDriveSyncRepository(private val context: Context) {
     private fun obtainAccessToken(account: Account): String {
         return try {
             GoogleAuthUtil.getToken(context, account, "oauth2:$DRIVE_FILE_SCOPE")
-        } catch (e: UserRecoverableAuthException) {
-            val recoveryIntent = e.intent
-            if (recoveryIntent != null) {
-                throw DriveAuthRecoveryRequiredException(recoveryIntent)
-            }
-            throw IllegalStateException("مجوز دسترسی محدود به گوگل درایو (drive.file) هنوز تأیید نشده است. لطفاً دوباره وارد شوید.")
+        } catch (_: UserRecoverableAuthException) {
+            throw IllegalStateException("مجوز دسترسی محدود به گوگل درایو (drive.file) هنوز تأیید نشده است. لطفاً یک‌بار قطع اتصال کرده و دوباره وارد شوید.")
         }
     }
 
@@ -213,8 +199,6 @@ class GoogleDriveSyncRepository(private val context: Context) {
     private inline fun <T> runCatchingFriendly(block: () -> T): Result<T> {
         return try {
             Result.success(block())
-        } catch (e: DriveAuthRecoveryRequiredException) {
-            Result.failure(e)
         } catch (_: UnknownHostException) {
             Result.failure(IllegalStateException("اتصال اینترنت برقرار نیست. لطفاً اینترنت گوشی را بررسی کنید."))
         } catch (_: SocketTimeoutException) {

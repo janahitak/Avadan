@@ -5,30 +5,13 @@ _local_signing/
 *.base64
 signing-secrets.json
 keystore.properties
-keystore/
-secrets/
-*.p12
-*.pfx
-*.pem
-*.key
-id_rsa*
-id_ed25519*
-.env
-.env.*
-*.env
 
 # Android / Gradle build outputs
 .gradle/
 build/
-**/build/
 app/build/
 dist/
-captures/
-.externalNativeBuild/
-.cxx/
-*.hprof
 local.properties
 .idea/
 *.iml
 .DS_Store
-Thumbs.db

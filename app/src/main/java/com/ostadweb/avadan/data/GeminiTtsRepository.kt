@@ -2,8 +2,6 @@ package com.ostadweb.avadan.data
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -38,110 +36,49 @@ class GeminiTtsRepository(
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    suspend fun generateSpeechPcmChunks(
+    suspend fun generateSpeechWav(
         req: SpeechGenerationRequest,
         onStatus: (String) -> Unit
-    ): Result<List<Pair<ByteArray, Int>>> = withContext(Dispatchers.IO) {
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
         val chunks = if (req.splitLongText) splitTextSmart(req.text, maxChars = 900) else listOf(req.text.trim())
         val pcmResults = mutableListOf<Pair<ByteArray, Int>>()
 
         for ((index, chunk) in chunks.withIndex()) {
-            currentCoroutineContext().ensureActive()
             if (chunks.size > 1) {
                 onStatus("تولید بخش ${index + 1} از ${chunks.size}...")
             } else {
                 onStatus("در حال ارسال به Gemini TTS...")
             }
 
-            val chunkResult = fetchChunkAudio(req, chunk, onStatus)
+            val promptText = buildDirectorPrompt(
+                chunk = chunk,
+                languageCode = req.languageCode,
+                toneStyle = req.toneStyle,
+                customVoiceDescription = req.customVoiceDescription
+            )
+
+            val payload = buildTtsPayload(
+                promptText = promptText,
+                voiceName = req.voiceName,
+                dualSpeakerEnabled = req.dualSpeakerEnabled,
+                speakerAVoice = req.speakerAVoice,
+                speakerBVoice = req.speakerBVoice
+            )
+
+            val chunkResult = keyPool.executeWithFailover(onKeySwitch = onStatus) { keyEntry ->
+                callGenerateAudio(keyEntry.key, req.modelId, payload)
+            }
+
             if (chunkResult.isFailure) {
-                return@withContext Result.failure(
-                    chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در تولید صدا")
-                )
-            }
-            pcmResults.add(AudioEncoder.extractPcmBytes(chunkResult.getOrThrow()))
-        }
-
-        Result.success(pcmResults)
-    }
-
-    /**
-     * Streams PCM chunks directly to caller without saving any file to storage.
-     */
-    suspend fun streamSpeechPcmChunks(
-        req: SpeechGenerationRequest,
-        onStatus: (String) -> Unit,
-        onChunkReady: suspend (pcmBytes: ByteArray, sampleRate: Int, chunkIndex: Int, totalChunks: Int) -> Unit
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        val chunks = if (req.splitLongText) splitTextSmart(req.text, maxChars = 700) else listOf(req.text.trim())
-
-        for ((index, chunk) in chunks.withIndex()) {
-            currentCoroutineContext().ensureActive()
-            if (chunks.size > 1) {
-                onStatus("خوانش فوری بخش ${index + 1} از ${chunks.size}...")
-            } else {
-                onStatus("در حال آماده‌سازی خوانش فوری...")
+                return@withContext Result.failure(chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در تولید صدا"))
             }
 
-            val chunkResult = fetchChunkAudio(req, chunk, onStatus)
-            if (chunkResult.isFailure) {
-                return@withContext Result.failure(
-                    chunkResult.exceptionOrNull() ?: IllegalStateException("خطا در خوانش فوری صدا")
-                )
-            }
-            val (pcm, sampleRate) = AudioEncoder.extractPcmBytes(chunkResult.getOrThrow())
-            onChunkReady(pcm, sampleRate, index + 1, chunks.size)
+            val rawBytes = chunkResult.getOrThrow()
+            pcmResults.add(AudioEncoder.extractPcmBytes(rawBytes))
         }
 
-        Result.success(Unit)
-    }
-
-    suspend fun generateVoicePreviewPcm(
-        modelId: String,
-        voiceName: String,
-        customVoiceDescription: String?,
-        onStatus: (String) -> Unit
-    ): Result<Pair<ByteArray, Int>> = withContext(Dispatchers.IO) {
-        val req = SpeechGenerationRequest(
-            text = AppCatalogs.VOICE_PREVIEW_SAMPLE_FA,
-            modelId = modelId,
-            voiceName = voiceName,
-            languageCode = "fa-IR",
-            toneStyle = "",
-            customVoiceDescription = customVoiceDescription,
-            dualSpeakerEnabled = false,
-            speakerAVoice = voiceName,
-            speakerBVoice = voiceName,
-            splitLongText = false,
-            targetSampleRateHz = 24000
-        )
-        val res = fetchChunkAudio(req, req.text, onStatus)
-        res.map { AudioEncoder.extractPcmBytes(it) }
-    }
-
-    private suspend fun fetchChunkAudio(
-        req: SpeechGenerationRequest,
-        chunk: String,
-        onStatus: (String) -> Unit
-    ): Result<ByteArray> {
-        val promptText = buildDirectorPrompt(
-            chunk = chunk,
-            languageCode = req.languageCode,
-            toneStyle = req.toneStyle,
-            customVoiceDescription = req.customVoiceDescription
-        )
-
-        val payload = buildTtsPayload(
-            promptText = promptText,
-            voiceName = req.voiceName,
-            dualSpeakerEnabled = req.dualSpeakerEnabled,
-            speakerAVoice = req.speakerAVoice,
-            speakerBVoice = req.speakerBVoice
-        )
-
-        return keyPool.executeWithFailover(onKeySwitch = onStatus) { keyEntry ->
-            callGenerateAudio(keyEntry.key, req.modelId, payload)
-        }
+        val finalWav = AudioEncoder.buildWavFromPcmChunks(pcmResults, req.targetSampleRateHz)
+        Result.success(finalWav)
     }
 
     suspend fun injectEmotionsWithAi(
@@ -240,7 +177,8 @@ class GeminiTtsRepository(
         return if (cues.isEmpty()) {
             chunk
         } else {
-            "Read the following text naturally (${cues.joinToString("; ")}):\n$chunk"
+            "Read the following text naturally (${cues.joinToString("; ")}):
+$chunk"
         }
     }
 
@@ -362,22 +300,8 @@ class GeminiTtsRepository(
                         val retryAfter = response.header("Retry-After")?.toLongOrNull()
                         KeyCallOutcome.RateLimited(retryAfter, extractGoogleError(bodyStr, "محدودیت نرخ درخواست (429)"))
                     }
-                    response.code == 401 -> {
-                        KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر است (401)"))
-                    }
-                    response.code == 403 -> {
-                        val lower = bodyStr.lowercase()
-                        val isExplicitBadKey = lower.contains("api_key_invalid") ||
-                            lower.contains("api key not valid") ||
-                            lower.contains("api key expired") ||
-                            lower.contains("api_key_service_blocked")
-                        if (isExplicitBadKey) {
-                            KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر یا غیرفعال است (403)"))
-                        } else {
-                            KeyCallOutcome.FatalError(
-                                "دسترسی از این IP توسط گوگل محدود شده است (خطای 403). لطفاً VPN را بررسی کنید؛ کلیدهای شما سالم باقی ماندند."
-                            )
-                        }
+                    response.code == 401 || response.code == 403 -> {
+                        KeyCallOutcome.InvalidKey(extractGoogleError(bodyStr, "کلید API نامعتبر یا بدون مجوز (${response.code})"))
                     }
                     else -> {
                         KeyCallOutcome.FatalError(extractGoogleError(bodyStr, "خطای سرور (${response.code})"))
@@ -404,7 +328,8 @@ class GeminiTtsRepository(
 
         for (para in paragraphs) {
             if (buffer.length + para.length + 1 <= maxChars) {
-                if (buffer.isNotEmpty()) buffer.append("\n")
+                if (buffer.isNotEmpty()) buffer.append("
+")
                 buffer.append(para)
             } else {
                 if (buffer.isNotEmpty()) {

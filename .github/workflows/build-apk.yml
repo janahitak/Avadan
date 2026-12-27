@@ -1,4 +1,4 @@
-name: Build Avadan Android APKs (v0.3 Debug & Release 3-ABI)
+﻿name: Build Avadan Android APKs (v0.4 Debug & Release)
 
 on:
   push:
@@ -24,22 +24,19 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APKs (arm64-v8a, armeabi-v7a, universal)
+      - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Prepare Debug APK artifacts
+      - name: Prepare Debug APK artifact
         run: |
-          mkdir -p dist/debug
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist/debug/avadan-v0.3-arm64-v8a-debug.apk
-          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk dist/debug/avadan-v0.3-armeabi-v7a-debug.apk
-          cp app/build/outputs/apk/debug/app-universal-debug.apk dist/debug/avadan-v0.3-universal-debug.apk
-          ls -lh dist/debug/
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/avadan-v0.4-debug.apk
 
-      - name: Upload Debug APK Artifacts (3-ABI)
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: avadan-v0.3-debug-apks
-          path: dist/debug/*.apk
+          name: avadan-v0.4-debug-apk
+          path: dist/avadan-v0.4-debug.apk
 
       - name: Check Release Signing Secrets
         id: check_secrets
@@ -53,10 +50,10 @@ jobs:
             echo "ready=true" >> $GITHUB_OUTPUT
           else
             echo "ready=false" >> $GITHUB_OUTPUT
-            echo "Release secrets not configured yet; skipping signed release build (Debug APKs succeeded)."
+            echo "Release secrets not configured yet; skipping signed release build (Debug APK succeeded)."
           fi
 
-      - name: Decode Release Keystore & Build Signed Release APKs (3-ABI)
+      - name: Decode Release Keystore & Build Signed Release APK
         if: steps.check_secrets.outputs.ready == 'true'
         env:
           AVADAN_KEYSTORE_BASE64: ${{ secrets.AVADAN_KEYSTORE_BASE64 }}
@@ -64,19 +61,28 @@ jobs:
           AVADAN_KEY_ALIAS: ${{ secrets.AVADAN_KEY_ALIAS }}
           AVADAN_KEY_PASSWORD: ${{ secrets.AVADAN_KEY_PASSWORD }}
         run: |
-          mkdir -p keystore dist/release
+          mkdir -p keystore
           echo "$AVADAN_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > keystore/avadan-release.jks
           export AVADAN_KEYSTORE_PATH="$GITHUB_WORKSPACE/keystore/avadan-release.jks"
           gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/release/avadan-v0.3-arm64-v8a-release.apk
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk dist/release/avadan-v0.3-armeabi-v7a-release.apk
-          cp app/build/outputs/apk/release/app-universal-release.apk dist/release/avadan-v0.3-universal-release.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/avadan-v0.4-arm64-v8a.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk dist/avadan-v0.4-armv7a.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk dist/avadan-v0.4-universal.apk
           rm -rf keystore
-          ls -lh dist/release/
 
-      - name: Upload Signed Release APK Artifacts (3-ABI)
+      - name: Upload Signed Release APK Artifacts
         if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: avadan-v0.3-release-apks
-          path: dist/release/*.apk
+          name: avadan-v0.4-release-apks
+          path: dist/avadan-v0.4-*.apk
+
+      - name: Create GitHub Release v0.4
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: v0.4
+          name: Release v0.4
+          body: |
+            Release notes for version v0.4.
+          files: dist/*.apk

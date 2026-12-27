@@ -11,21 +11,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ostadweb.avadan.data.AvadanBackupDocument
 import com.ostadweb.avadan.data.DriveSyncPreferences
-import com.ostadweb.avadan.ui.components.AvadanPrimaryButton
 import com.ostadweb.avadan.ui.components.SectionHeading
 import com.ostadweb.avadan.ui.theme.LocalAvadanColors
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDriveSyncSheet(
     connectedEmail: String?,
@@ -62,17 +59,18 @@ fun SettingsDriveSyncSheet(
             item {
                 SectionHeading("همگام‌سازی با گوگل درایو")
                 Text(
-                    text = "اتصال حساب گوگل کاملاً اختیاری است و فقط با حداقل مجوز (drive.file) انجام می‌شود؛ آوادان تنها به پوشه اختصاصی «آوادان» دسترسی دارد.",
+                    text = "اتصال حساب گوگل کاملاً اختیاری است و فقط با حداقل مجوز (drive.file) انجام می‌شود؛ یعنی آوادان تنها به پوشه اختصاصی «آوادان» دسترسی دارد و هیچ دسترسی به سایر فایل‌های شما ندارد.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            // Connection Status Card
             item {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, if (connectedEmail != null) extra.success else extra.cardBorder),
+                    border = BorderStroke(2.dp, if (connectedEmail != null) extra.success else extra.cardBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -92,10 +90,12 @@ fun SettingsDriveSyncSheet(
                             )
                         }
                         if (connectedEmail == null) {
-                            AvadanPrimaryButton(
+                            Button(
                                 onClick = onConnectGoogle,
                                 enabled = !isBusy,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 54.dp)
                             ) {
                                 Icon(Icons.Default.CloudQueue, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
@@ -118,15 +118,14 @@ fun SettingsDriveSyncSheet(
                 }
             }
 
+            // Status / Error banners
             if (!errorMessage.isNullOrBlank()) {
                 item {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.5.dp, extra.danger),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Assertive }
+                        border = BorderStroke(2.dp, extra.danger),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = errorMessage,
@@ -139,12 +138,10 @@ fun SettingsDriveSyncSheet(
             } else if (!statusMessage.isNullOrBlank()) {
                 item {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.5.dp, extra.success),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Polite }
+                        border = BorderStroke(2.dp, extra.success),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = statusMessage,
@@ -156,6 +153,7 @@ fun SettingsDriveSyncSheet(
                 }
             }
 
+            // Selective Backup Checkboxes (All >= 48dp + TalkBack merged semantics)
             item {
                 SectionHeading("انتخاب بخش‌های مجاز برای پشتیبان‌گیری")
             }
@@ -176,7 +174,7 @@ fun SettingsDriveSyncSheet(
                     )
                     AccessibleCheckRow(
                         title = "تنظیمات برنامه و دسترس‌پذیری",
-                        subtitle = "تم، بزرگ‌نمایی فونت، فاصله خطوط، حالت تمرکز و سرعت پخش.",
+                        subtitle = "تم کنتراست بالا، بزرگ‌نمایی فونت، فاصله خطوط، حالت تمرکز و سرعت پخش.",
                         checked = prefs.includeSettings,
                         onToggle = { onUpdatePrefs { it.copy(includeSettings = !it.includeSettings) } }
                     )
@@ -195,6 +193,7 @@ fun SettingsDriveSyncSheet(
                 }
             }
 
+            // Passphrase input when API keys backup is selected
             if (prefs.includeApiKeys) {
                 item {
                     OutlinedTextField(
@@ -221,14 +220,16 @@ fun SettingsDriveSyncSheet(
                 }
             }
 
+            // Backup & Restore Buttons
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AvadanPrimaryButton(
+                    Button(
                         onClick = { onBackupClick(backupPassphrase) },
                         enabled = !isBusy && connectedEmail != null,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 56.dp)
+                            .defaultMinSize(minHeight = 58.dp)
                     ) {
                         if (isBusy) {
                             CircularProgressIndicator(
@@ -251,7 +252,7 @@ fun SettingsDriveSyncSheet(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 54.dp)
+                            .defaultMinSize(minHeight = 56.dp)
                     ) {
                         Icon(Icons.Default.CloudDownload, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -262,6 +263,7 @@ fun SettingsDriveSyncSheet(
         }
     }
 
+    // Restore Preview & Confirmation Dialog
     if (pendingRestoreDoc != null) {
         AlertDialog(
             onDismissRequest = {
@@ -278,7 +280,7 @@ fun SettingsDriveSyncSheet(
                     Text(
                         text = "بخش‌های موجود در این فایل:",
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (extra.isDark) extra.buttonBorder else MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary
                     )
                     pendingRestoreDoc.includedSections.forEach { sec ->
                         Text("• $sec", style = MaterialTheme.typography.bodyMedium)
@@ -296,11 +298,12 @@ fun SettingsDriveSyncSheet(
                 }
             },
             confirmButton = {
-                AvadanPrimaryButton(
+                Button(
                     onClick = {
                         onConfirmRestore(restorePassphrase)
                         restorePassphrase = ""
-                    }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) { Text("تأیید و بازیابی") }
             },
             dismissButton = {
@@ -325,9 +328,9 @@ private fun AccessibleCheckRow(
 ) {
     val extra = LocalAvadanColors.current
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) extra.buttonBorder else extra.cardBorder),
+        border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else extra.cardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
