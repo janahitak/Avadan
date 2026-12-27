@@ -29,10 +29,12 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
 
 android {
     splits {
-        enable true
-        reset()
-        include "arm64-v8a", "armeabi-v7a"
-        universalApk true
+        abi {
+            enable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            universalApk = true
+        }
     }
     namespace = "com.ostadweb.avadan"
     compileSdk = 35
