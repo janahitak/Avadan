@@ -206,9 +206,10 @@ class AvadanViewModel(application: Application) : AndroidViewModel(application) 
         val current = _ui.value.text
         val next = if (snippet in listOf("َ", "ِ", "ُ")) {
             current + snippet
+        } else if (current.isBlank() || current.endsWith(" ") || current.endsWith("\n")) {
+            "$current$snippet "
         } else {
-            if (current.isBlank() || current.endsWith(" ") || current.endsWith("
-")) "$current$snippet " else "$current $snippet "
+            "$current $snippet "
         }
         updateText(next)
     }

@@ -134,7 +134,7 @@ fun ApiKeysSheet(
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             OutlinedTextField(
                                 value = bulkInput,
-                                onValueChange = { bulkInput = it },
+                                onValueChange = { value -> bulkInput = value },
                                 minLines = 4,
                                 maxLines = 8,
                                 placeholder = { Text("Email1: AIza...

@@ -177,8 +177,7 @@ class GeminiTtsRepository(
         return if (cues.isEmpty()) {
             chunk
         } else {
-            "Read the following text naturally (${cues.joinToString("; ")}):
-$chunk"
+            "Read the following text naturally (${cues.joinToString("; ")}):\n$chunk"
         }
     }
 
